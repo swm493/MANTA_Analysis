@@ -198,42 +198,57 @@ summary{cursor:pointer;font-weight:700}details .row{margin:10px 0}details select
 </main>
 
 <script id="csv-reader">
-const CSV_FIELDS = /,(?:"((?:[^"]|"")*)"|([^,]*))/g;
-
 function parseRow(line) {
-  return Array.from((',' + line).matchAll(CSV_FIELDS), match =>
-    match[1] === undefined ? match[2] : match[1].replace(/""/g, '"'));
+  const row = [];
+  let start = 0;
+  for (;;) {
+    let end;
+    if (line[start] === '"') {
+      let quote = line.indexOf('"', start+1);
+      while (quote !== -1 && line[quote+1] === '"') quote = line.indexOf('"', quote+2);
+      if (quote === -1) return null;
+      const value = line.slice(start+1,quote);
+      row.push(value.includes('""') ? value.replace(/""/g,'"') : value);
+      end = line.indexOf(',',quote+1);
+    } else {
+      end = line.indexOf(',',start);
+      row.push(end === -1 ? line.slice(start) : line.slice(start,end));
+    }
+    if (end === -1) return row;
+    start = end+1;
+  }
 }
 
-async function* csvRecords(stream) {
+async function readCsvRecords(stream, acceptRow) {
   const reader = stream.getReader();
   const decoder = new TextDecoder();
   let buffer = '';
   let record = '';
-  let inQuotes = false;
+  function acceptLine(line) {
+    if (!record && !line) return;
+    record += line;
+    const row = parseRow(record);
+    if (row) {
+      acceptRow(row);
+      record = '';
+    } else {
+      record += '\n';
+    }
+  }
   try {
     for (;;) {
       const {value, done} = await reader.read();
       buffer += done ? decoder.decode() : decoder.decode(value, {stream: true});
       let start = 0;
       for (let next = buffer.indexOf('\n'); next !== -1; next = buffer.indexOf('\n', start)) {
-        const line = buffer.slice(start, next).replace(/\r$/, '');
+        const end = buffer[next-1] === '\r' ? next-1 : next;
+        acceptLine(buffer.slice(start,end));
         start = next + 1;
-        record += line;
-        if ((line.match(/"/g)?.length ?? 0) % 2) inQuotes = !inQuotes;
-        if (inQuotes) record += '\n';
-        else {
-          if (record) yield parseRow(record);
-          record = '';
-        }
       }
       buffer = buffer.slice(start);
       if (done) {
-        const last = record + buffer.replace(/\r$/, '');
-        if (last) {
-          if ((last.match(/"/g)?.length ?? 0) % 2) throw new Error('The CSV contains an unclosed quoted field.');
-          yield parseRow(last);
-        }
+        acceptLine(buffer.replace(/\r$/, ''));
+        if (record) throw new Error('The CSV contains an unclosed quoted field.');
         break;
       }
     }
@@ -244,35 +259,39 @@ async function* csvRecords(stream) {
 
 async function readSession(file) {
   const required = ['elapsed_ns', 'name', 'event', 'sensor_id', 'sensor_type_name', 'values'];
-  let columns;
+  let fields;
   let label;
   let rejected = 0;
   let samples = 0;
   const sensors = new Map();
-  for await (const row of csvRecords(file.stream())) {
-    if (!columns) {
-      columns = new Map(row.map((name, index) => [name.trim(), index]));
-      if (!required.every(key => columns.has(key))) throw new Error('The CSV is missing one or more required MANTA columns.');
-      continue;
+  const sensorOrder = [];
+  await readCsvRecords(file.stream(), row => {
+    if (!fields) {
+      fields = Object.fromEntries(row.map((name, index) => [name.trim(), index]));
+      if (!required.every(key => Object.hasOwn(fields,key))) throw new Error('The CSV is missing one or more required MANTA columns.');
+      return;
     }
-    const get = key => row[columns.get(key)];
-    label ||= get('name');
-    if (get('event') !== 'sample') continue;
-    const id = get('sensor_id');
-    const type = get('sensor_type_name') || get('sensor_name') || ('Sensor ' + (get('sensor_type') || id));
-    const time = Number(get('elapsed_ns')) / 1e9;
-    const raw = get('values')?.trim();
-    if (!id || !get('elapsed_ns') || !Number.isFinite(time) || time < 0 || !raw) {
+    label ||= row[fields.name];
+    if (row[fields.event] !== 'sample') return;
+    const id = row[fields.sensor_id];
+    const timestamp = row[fields.elapsed_ns];
+    const time = Number(timestamp) / 1e9;
+    const raw = row[fields.values]?.trim();
+    if (!id || !timestamp || !Number.isFinite(time) || time < 0 || !raw) {
       rejected++;
-      continue;
+      return;
     }
     const values = raw.split(/\s+/).map(Number);
-    if (!values.some(Number.isFinite)) { rejected++; continue; }
-    const key = JSON.stringify([type, id]);
-    if (!sensors.has(key)) {
-      sensors.set(key, {type, id, name: get('sensor_name') || type, times: [], columns: [], ordered: true});
+    if (!values.some(Number.isFinite)) { rejected++; return; }
+    const type = row[fields.sensor_type_name] || row[fields.sensor_name] || ('Sensor ' + (row[fields.sensor_type] || id));
+    if (!sensors.has(type)) sensors.set(type,new Map());
+    const byId = sensors.get(type);
+    if (!byId.has(id)) {
+      const sensor = {type,id,name:row[fields.sensor_name] || type,times:[],columns:[],ordered:true};
+      byId.set(id,sensor);
+      sensorOrder.push(sensor);
     }
-    const sensor = sensors.get(key);
+    const sensor = byId.get(id);
     const index = sensor.times.length;
     if (index && time < sensor.times[index - 1]) sensor.ordered = false;
     sensor.times.push(time);
@@ -281,14 +300,21 @@ async function readSession(file) {
       sensor.columns[i].push(Number.isFinite(values[i]) ? values[i] : NaN);
     }
     samples++;
-  }
+  });
   if (!samples) throw new Error('The file contains no sensor samples.');
-  const streams = [...sensors.values()].map(sensor => {
+  const streams = sensorOrder.map(sensor => {
     const order = sensor.ordered ? null : sensor.times.map((_, i) => i).sort((a, b) => sensor.times[a] - sensor.times[b]);
     const toTyped = values => Float64Array.from(order ? order.map(i => values[i]) : values);
     return {type: sensor.type, id: sensor.id, name: sensor.name, times: toTyped(sensor.times), columns: sensor.columns.map(toTyped)};
   });
   return {label: label || file.name, fileName: file.name, samples, rejected, streams};
+}
+
+async function readCsvSource(file) {
+  if (!file.url) return readSession(file);
+  const response = await fetch(file.url);
+  if (!response.ok || !response.body) throw new Error('Could not read the CSV file.');
+  return readSession({name:file.name, stream:() => response.body});
 }
 </script>
 
@@ -449,6 +475,7 @@ const frequencyMetrics = [
 ];
 const sessions = [];
 const selected = new Set();
+const metricCache = new WeakMap();
 const localServer = location.protocol === 'http:' && location.hostname === '127.0.0.1';
 let importing = false;
 let nextSessionId = 0;
@@ -461,6 +488,8 @@ let spectrumTraces = [];
 let sharedSpectrumBins = 0;
 let histogram;
 let page = 0;
+let drawnDistribution;
+let redrawPending = false;
 
 function addOption(parent, value, text) {
   const option = document.createElement('option');
@@ -528,29 +557,37 @@ function computeSeries(metric) {
     }
   }
   return datasets.map(({session,stream,spectra}) => {
-    const values = [];
-    let sum = 0;
-    const windows = spectra.map(power => measureSpectrum(power, sharedSpectrumBins));
-    if (metric.spectrumValue) {
-      for (const window of windows) {
-        const value = window[metric.spectrumValue];
-        if (!Number.isFinite(value)) continue;
-        values.push(value);
-        sum += value;
-      }
-    } else if (stream) {
-      for (let i = 0; i < stream.times.length; i++) {
-        const v = metric.vector ? Math.hypot(stream.columns[0]?.[i], stream.columns[1]?.[i], stream.columns[2]?.[i])
-          : stream.columns[metric.column ?? 0]?.[i];
-        if (!Number.isFinite(v)) continue;
-        values.push(v);
-        sum += v;
-      }
-    }
-    const sorted = values.slice().sort((a,b) => a-b);
-    return {session, values, windows, sorted, sum, mean:sum / values.length, median:quantile(sorted, .5),
-      q1:quantile(sorted, .25), q3:quantile(sorted, .75)};
+    const windows = spectra.map(power => measureSpectrum(power,sharedSpectrumBins));
+    const stats = metric.spectrumValue
+      ? summarizeValues(windows.map(w => w[metric.spectrumValue]))
+      : stream ? summarizeStream(stream,metric) : summarizeValues([]);
+    return {session,windows,...stats};
   });
+}
+
+function summarizeStream(stream, metric) {
+  let cached = metricCache.get(stream);
+  if (!cached) {
+    cached = new Map();
+    metricCache.set(stream,cached);
+  }
+  const key = metric.vector ? 'magnitude' : metric.column ?? 0;
+  if (!cached.has(key)) {
+    const [x,y,z] = stream.columns;
+    const values = metric.vector
+      ? x.map((value,i) => Math.hypot(value,y?.[i],z?.[i]))
+      : stream.columns[key];
+    cached.set(key,summarizeValues(values ?? []));
+  }
+  return cached.get(key);
+}
+
+function summarizeValues(source) {
+  const values = source.filter(Number.isFinite);
+  const sum = values.reduce((total,value) => total+value,0);
+  const sorted = Float64Array.from(values).sort();
+  return {values,sum,mean:sum / values.length,median:quantile(sorted,.5),
+    q1:quantile(sorted,.25),q3:quantile(sorted,.75)};
 }
 
 function quantile(a, p) {
@@ -697,8 +734,8 @@ function axes(chart, xMin, xMax, yMin, yMax, xTitle, yTitle, percentage=false, x
   return {x, y, invX, b};
 }
 
-function drawDistribution(chart = histogram && setupCanvas('distribution')) {
-  if (!chart || !histogram) return;
+function drawDistribution(chart) {
+  if (!chart) return;
   const {ctx, width, height} = chart;
   const left = 16;
   const right = width - 17;
@@ -727,11 +764,7 @@ function drawDistribution(chart = histogram && setupCanvas('distribution')) {
     const center = laneTop + laneHeight * (index+.5);
     const color = s.session.color;
     ctx.fillStyle = color;
-    ctx.globalAlpha = Math.max(.07, Math.min(.45, 8/Math.sqrt(s.values.length)));
-    for (const [i,value] of s.values.entries()) {
-      const offset = ((i*.6180339887498949)%1-.5)*31;
-      ctx.fillRect(x(value)-1,center+offset-1,2,2);
-    }
+    drawSampleDots(ctx,s.values,x,left,right,center);
     ctx.globalAlpha = 1;
     ctx.strokeStyle = color;
     ctx.lineWidth = 5;
@@ -759,6 +792,36 @@ function drawDistribution(chart = histogram && setupCanvas('distribution')) {
     ctx.fill();
     ctx.stroke();
   });
+}
+
+function drawSampleDots(ctx, values, x, left, right, center) {
+  const opacity = Math.max(.07,Math.min(.45,8/Math.sqrt(values.length)));
+  if (values.length <= 4000) {
+    ctx.globalAlpha = opacity;
+    for (let i=0; i<values.length; i++) {
+      const offset = ((i*.6180339887498949)%1-.5)*31;
+      ctx.fillRect(x(values[i])-1,center+offset-1,2,2);
+    }
+    return;
+  }
+
+  // Every sample contributes to its pixel's opacity, even when dots overlap.
+  const width = Math.ceil(right-left)+1;
+  const rows = 32;
+  const bins = new Uint32Array(width*rows);
+  for (let i=0; i<values.length; i++) {
+    const column = Math.round(x(values[i])-left);
+    const row = Math.floor(((i*.6180339887498949)%1)*rows);
+    bins[row*width+column]++;
+  }
+  for (let row=0; row<rows; row++) {
+    for (let column=0; column<width; column++) {
+      const hits = bins[row*width+column];
+      if (!hits) continue;
+      ctx.globalAlpha = 1-(1-opacity)**hits;
+      ctx.fillRect(left+column-1,center+row-16,2,2);
+    }
+  }
 }
 
 function downloadDistribution() {
@@ -964,9 +1027,29 @@ function updateSpectrum() {
 }
 
 function redrawCharts() {
-  drawDistribution();
-  drawSpectrum();
-  drawHistogram();
+  if (redrawPending) return;
+  redrawPending = true;
+  requestAnimationFrame(() => {
+    redrawPending = false;
+    drawScreenDistribution();
+    drawSpectrum();
+    drawHistogram();
+  });
+}
+
+function drawScreenDistribution() {
+  if (!histogram) {
+    drawnDistribution = undefined;
+    return;
+  }
+  const {width,height} = $('distribution').getBoundingClientRect();
+  const pixelRatio = window.devicePixelRatio || 1;
+  const last = drawnDistribution;
+  if (last?.series === series && last.width === width && last.height === height && last.pixelRatio === pixelRatio) return;
+  const chart = setupCanvas('distribution');
+  if (!chart) return;
+  drawDistribution(chart);
+  drawnDistribution = {series,width,height,pixelRatio};
 }
 
 function renderRawTable() {
@@ -1007,9 +1090,13 @@ function updateView() {
     : metric.detail ?? 'Uses component ' + ((metric.column ?? 0)+1) + ' in the values column.';
   $('method').textContent = metric.type + ' · ' + method;
   series = computeSeries(metric);
-  const combined = [];
-  for (const s of series) for (const v of s.values) combined.push(v);
-  combined.sort((a,b) => a-b);
+  const combined = new Float64Array(series.reduce((size,s) => size+s.values.length,0));
+  let offset = 0;
+  for (const {values} of series) {
+    combined.set(values,offset);
+    offset += values.length;
+  }
+  combined.sort();
   histogram = makeHistogram(combined);
   updateSpectrum();
   const names = $('distribution-names');
@@ -1047,7 +1134,7 @@ function updateView() {
   page = 0;
   renderStats(metric, combined);
   renderRawTable();
-  requestAnimationFrame(redrawCharts);
+  redrawCharts();
 }
 
 function tooltip(id, lines, x, y) {
@@ -1124,7 +1211,7 @@ $('histogram').addEventListener('pointerleave', () => { $('hist-tooltip').hidden
 
 function createReader() {
   const workerSource = $('csv-reader').textContent + '\n' +
-    'self.onmessage = async ({data:file}) => { try { const result = await readSession(file); ' +
+    'self.onmessage = async ({data:file}) => { try { const result = await readCsvSource(file); ' +
     'self.postMessage({result}, result.streams.flatMap(s => [s.times.buffer, ...s.columns.map(c => c.buffer)])); ' +
     '} catch (error) { self.postMessage({error:error.message}); } };';
   const url = URL.createObjectURL(new Blob([workerSource], {type:'text/javascript'}));
@@ -1133,17 +1220,17 @@ function createReader() {
     worker = new Worker(url);
   } catch (error) {
     URL.revokeObjectURL(url);
-    return {read:readSession, close() {}};
+    return {read:readCsvSource, close() {}};
   }
   return {
     read(file) {
-      if (!worker) return readSession(file);
+      if (!worker) return readCsvSource(file);
       return new Promise((resolve,reject) => {
         worker.onmessage = ({data}) => data.error ? reject(new Error(data.error)) : resolve(data.result);
         worker.onerror = () => {
           worker.terminate();
           worker = null;
-          readSession(file).then(resolve,reject);
+          readCsvSource(file).then(resolve,reject);
         };
         worker.postMessage(file);
       });
@@ -1161,19 +1248,13 @@ async function folderFiles() {
   return response.json();
 }
 
-async function getFolderFile(name) {
-  const response = await fetch('/api/csv?' + new URLSearchParams({name}));
-  if (!response.ok) throw new Error('Could not read the CSV file.');
-  return new File([await response.blob()], name, {type:'text/csv'});
-}
-
 async function importFiles(source, syncFolder=false, background=false) {
   if (importing) return;
   importing = true;
   const buttons = [$('open-files'), $('reload-data')];
   for (const button of buttons) button.disabled = true;
   const status = $('message');
-  let reader;
+  const readers = [];
   const notices = [];
   try {
     const previousSelection = [...selected].join(',');
@@ -1194,22 +1275,38 @@ async function importFiles(source, syncFolder=false, background=false) {
         changed = true;
       }
     }
-    reader = createReader();
-    let added = 0;
-    for (const [index, file] of files.entries()) {
+    const known = new Set(sessions.map(session => session.key));
+    const pending = files.filter(file => {
       const key = fileKey(file);
-      if (sessions.some(session => session.key === key)) continue;
-      status.textContent = 'Reading CSV ' + (index+1) + ' / ' + files.length + ' · ' + file.name;
-      try {
-        const data = await reader.read(syncFolder ? await getFolderFile(file.name) : file);
+      if (known.has(key)) return false;
+      known.add(key);
+      return true;
+    });
+    for (let i=0; i<Math.min(3,pending.length); i++) readers.push(createReader());
+    // Complete small batches in parallel while keeping the dataset order stable.
+    let added = 0;
+    for (let start=0; start<pending.length; start+=readers.length) {
+      const batch = pending.slice(start,start+readers.length);
+      status.textContent = 'Reading CSV ' + (start+1) + '–' + (start+batch.length) + ' / ' + pending.length;
+      const results = await Promise.allSettled(batch.map((file,i) => {
+        const input = syncFolder
+          ? {name:file.name,url:new URL('/api/csv?' + new URLSearchParams({name:file.name}),location.href).href}
+          : file;
+        return readers[i].read(input);
+      }));
+      for (const [i,result] of results.entries()) {
+        const file = batch[i];
+        if (result.status === 'rejected') {
+          notices.push(file.name + ' · ' + result.reason.message);
+          continue;
+        }
+        const data = result.value;
         const id = nextSessionId++;
-        const session = {...data, id, key, fromFolder:syncFolder, color:colors[id%colors.length]};
+        const session = {...data, id, key:fileKey(file), fromFolder:syncFolder, color:colors[id%colors.length]};
         sessions.push(session);
         if (folderSelection.get(file.name) ?? selectNew) selected.add(id);
         added++;
         if (data.rejected) notices.push(file.name + ' · ' + count.format(data.rejected) + ' rows with missing or invalid values or timestamps');
-      } catch (error) {
-        notices.push(file.name + ' · ' + error.message);
       }
     }
     status.dataset.error = String(notices.length > 0);
@@ -1227,7 +1324,7 @@ async function importFiles(source, syncFolder=false, background=false) {
     status.dataset.error = 'true';
     status.textContent = error.message;
   } finally {
-    reader?.close();
+    for (const reader of readers) reader.close();
     importing = false;
     for (const button of buttons) button.disabled = false;
     $('files').value = '';
