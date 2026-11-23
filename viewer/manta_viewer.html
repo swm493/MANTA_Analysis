@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="ko">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>MANTA 센서 데이터 비교</title>
+<title>MANTA Sensor Data Viewer</title>
 <style>
 :root{color-scheme:light;--ink:#182b3c;--muted:#536679;--line:#dce5eb;--surface:#fff;--back:#f2f6f8;--accent:#176352;--soft:#e8f4ef}
 *{box-sizing:border-box}
@@ -77,10 +77,10 @@ summary{cursor:pointer;font-weight:700}details .row{margin:10px 0}details select
 </head>
 <body>
 <header>
-  <div><h1>MANTA 센서 데이터 비교</h1><p>CSV를 열고 세션별 원본 표본을 비교하세요.</p></div>
+  <div><h1>MANTA Sensor Data Viewer</h1><p>Open CSV files to compare raw sensor readings across sessions.</p></div>
   <div class="actions">
-    <button class="primary" id="reload-data" type="button">Data 다시 읽기</button>
-    <button id="open-files" type="button">CSV 파일 추가</button>
+    <button class="primary" id="reload-data" type="button">Reload data</button>
+    <button id="open-files" type="button">Add CSV files</button>
   </div>
   <input id="files" type="file" accept=".csv,text/csv" multiple hidden>
   <input id="folder" type="file" webkitdirectory multiple hidden>
@@ -88,70 +88,73 @@ summary{cursor:pointer;font-weight:700}details .row{margin:10px 0}details select
 <main>
   <aside>
     <section class="card" aria-labelledby="dataset-title">
-      <div class="row"><h2 id="dataset-title">데이터셋</h2><small id="dataset-count">0개 선택</small></div>
+      <div class="row"><h2 id="dataset-title">Dataset</h2><small id="dataset-count">0 selected</small></div>
       <div id="dataset-list"></div>
       <div class="actions" id="selection-actions" hidden>
-        <button id="select-all" type="button">모두 선택</button><button id="clear-selection" type="button">선택 해제</button>
+        <button id="select-all" type="button">Select all</button><button id="clear-selection" type="button">Clear selection</button>
       </div>
-      <p id="import-help" class="help">Data 폴더의 CSV를 불러옵니다.</p>
+      <p id="import-help" class="help">Loads CSV files from the Data folder.</p>
       <p id="message" role="status" aria-live="polite"></p>
     </section>
     <section class="card">
-      <label class="control" for="metric">비교 지표</label>
+      <label class="control" for="metric">Metric</label>
       <select id="metric"></select>
       <p id="method" class="help"></p>
     </section>
   </aside>
   <div class="content">
     <section class="card" aria-labelledby="distribution-heading">
-      <h2 id="distribution-heading">데이터셋별 분포</h2>
-      <p class="help" id="distribution-description">한 줄은 데이터셋 하나, 점 하나는 표본 하나입니다. 같은 위치의 점이 겹쳐 보일 수 있습니다.</p>
-      <div class="legend" id="distribution-legend" hidden>
-        <span><i class="legend-marker legend-sample" aria-hidden="true"></i>표본</span>
-        <span><i class="legend-marker legend-iqr" aria-hidden="true"></i>가운데 50%</span>
-        <span><i class="legend-marker legend-mean" aria-hidden="true"></i>평균</span>
-        <span><i class="legend-marker legend-median" aria-hidden="true"></i>중앙값</span>
+      <div class="row">
+        <h2 id="distribution-heading">Distribution by dataset</h2>
+        <button id="download-distribution" type="button" disabled>Download PNG</button>
       </div>
-      <p class="empty" id="empty">CSV를 추가하고 비교할 데이터셋을 선택하세요.</p>
+      <p class="help" id="distribution-description">Each row is a dataset. Each dot is one sample. Dots with the same value may overlap.</p>
+      <div class="legend" id="distribution-legend" hidden>
+        <span><i class="legend-marker legend-sample" aria-hidden="true"></i>Sample</span>
+        <span><i class="legend-marker legend-iqr" aria-hidden="true"></i>Middle 50%</span>
+        <span><i class="legend-marker legend-mean" aria-hidden="true"></i>Mean</span>
+        <span><i class="legend-marker legend-median" aria-hidden="true"></i>Median</span>
+      </div>
+      <p class="empty" id="empty">Add CSV files and select datasets to compare.</p>
       <div class="chart" id="distribution-chart" hidden>
         <div class="distribution-names" id="distribution-names"></div>
-        <canvas id="distribution" aria-label="데이터셋별 표본 분포, 평균, 중앙값과 가운데 50%"></canvas>
+        <canvas id="distribution" aria-label="Sample distribution, mean, median, and middle 50% by dataset"></canvas>
         <div class="tooltip" id="distribution-tooltip" hidden></div>
       </div>
     </section>
     <section class="card" id="spectrum-panel" aria-labelledby="spectrum-heading" hidden>
       <div class="row">
-        <h2 id="spectrum-heading">가속도 주파수 스펙트럼</h2>
+        <h2 id="spectrum-heading">Acceleration spectrum</h2>
         <div class="actions">
-          <select id="spectrum-mode" aria-label="스펙트럼 비교 방식">
-            <option value="absolute">절대 세기</option>
-            <option value="shape">전체 대비 비중</option>
+          <select id="spectrum-mode" aria-label="Spectrum display mode">
+            <option value="absolute">Absolute power</option>
+            <option value="shape">Relative power</option>
           </select>
-          <button id="spectrum-zoom" type="button" aria-pressed="false">8–12 Hz 주변 확대</button>
+          <button id="spectrum-zoom" type="button" aria-pressed="false">Zoom around 8–12 Hz</button>
         </div>
       </div>
       <p class="help" id="spectrum-description"></p>
       <div class="legend" id="spectrum-legend"></div>
-      <p class="help" id="spectrum-empty" hidden>현재 비교 방식에서 표시할 스펙트럼 값이 없습니다.</p>
+      <p class="help" id="spectrum-empty" hidden>No spectrum values are available in this mode.</p>
       <div class="chart" id="spectrum-chart">
-        <canvas id="spectrum" aria-label="데이터셋별 가속도 주파수 스펙트럼"></canvas>
+        <canvas id="spectrum" aria-label="Acceleration spectrum by dataset"></canvas>
         <div class="tooltip" id="spectrum-tooltip" hidden></div>
       </div>
       <div class="spectrum-summary">
-        <h3>데이터셋별 움직임 범위와 주파수 비중</h3>
-        <p class="help">RMS 범위는 4초 구간별 움직임 크기의 5~95백분위입니다. 대역별 비중은 각 4초 구간의 비율을 평균합니다. 전력 90% 범위는 이 평균 비중을 주파수순으로 더해 누적 5%와 95%에 도달하는 지점 사이입니다.</p>
+        <h3>Motion range and frequency-band power by dataset</h3>
+        <p class="help">The RMS range spans the 5th to 95th percentiles across 4-second windows. Band shares are averaged across windows. The central 90% power range spans the frequencies where cumulative average power reaches 5% and 95%.</p>
         <div class="table-wrap">
-          <table aria-label="데이터셋별 움직임 범위와 주파수 전력 비중">
+          <table aria-label="Motion range and frequency-band power share by dataset">
             <thead><tr>
-              <th scope="col">데이터셋</th>
-              <th scope="col">4초 구간</th>
-              <th scope="col">RMS 중앙값 (m/s²)</th>
-              <th scope="col">RMS 5~95백분위 (m/s²)</th>
-              <th scope="col">전력 90% 범위 (Hz)</th>
-              <th scope="col">2 Hz 미만</th>
-              <th scope="col">2~8 Hz 미만</th>
+              <th scope="col">Dataset</th>
+              <th scope="col">4-second windows</th>
+              <th scope="col">Median RMS (m/s²)</th>
+              <th scope="col">RMS 5th–95th percentile (m/s²)</th>
+              <th scope="col">Central 90% power range (Hz)</th>
+              <th scope="col">Below 2 Hz</th>
+              <th scope="col">2 to &lt;8 Hz</th>
               <th scope="col" class="tremor-band">8~12 Hz</th>
-              <th scope="col">12 Hz 초과</th>
+              <th scope="col">Above 12 Hz</th>
             </tr></thead>
             <tbody id="spectrum-summary-body"></tbody>
           </table>
@@ -159,37 +162,37 @@ summary{cursor:pointer;font-weight:700}details .row{margin:10px 0}details select
       </div>
     </section>
     <section class="card" aria-labelledby="stats-heading">
-      <h2 id="stats-heading">전체 표본 통계</h2>
-      <p class="help" id="stats-description">선택한 데이터셋의 유효 표본을 합쳐 계산합니다.</p>
+      <h2 id="stats-heading">Overall sample statistics</h2>
+      <p class="help" id="stats-description">Combines valid samples from the selected datasets.</p>
       <div class="metrics">
-        <div class="stat"><span>평균</span><strong id="mean">—</strong></div>
-        <div class="stat"><span>중앙값</span><strong id="median">—</strong></div>
-        <div class="stat"><span id="sample-count-label">표본 수</span><strong id="sample-count">0</strong></div>
+        <div class="stat"><span>Mean</span><strong id="mean">—</strong></div>
+        <div class="stat"><span>Median</span><strong id="median">—</strong></div>
+        <div class="stat"><span id="sample-count-label">Samples</span><strong id="sample-count">0</strong></div>
       </div>
       <div class="table-wrap" id="stats-wrap" hidden>
-        <table aria-label="세션별 통계"><thead><tr><th scope="col">세션</th><th scope="col" id="stats-count-heading">표본 수</th><th scope="col">평균</th><th scope="col">중앙값</th><th scope="col">가장 많이 모인 구간</th></tr></thead><tbody id="stats-body"></tbody></table>
+        <table aria-label="Statistics by session"><thead><tr><th scope="col">Session</th><th scope="col" id="stats-count-heading">Samples</th><th scope="col">Mean</th><th scope="col">Median</th><th scope="col">Most populated bin</th></tr></thead><tbody id="stats-body"></tbody></table>
       </div>
     </section>
     <details class="card" id="histogram-details" hidden>
-      <summary>구간별 표본 비율</summary>
-      <p class="help">가로축은 센서값, 세로축은 각 세션 표본 중 해당 구간에 들어간 비율입니다. 모든 세션에 같은 구간을 적용합니다.</p>
+      <summary>Sample share by bin</summary>
+      <p class="help">The horizontal axis shows the sensor value. The vertical axis shows the share of each session’s samples in each bin. All sessions use the same bins.</p>
       <div class="chart" id="histogram-chart" hidden>
-        <canvas id="histogram" aria-label="세션별 센서값 분포 히스토그램"></canvas>
+        <canvas id="histogram" aria-label="Histogram of sensor readings by session"></canvas>
         <div class="tooltip" id="hist-tooltip" hidden></div>
       </div>
       <p class="help" id="hist-note"></p>
     </details>
     <details class="card" id="raw-details" hidden>
-      <summary id="raw-heading">원본 표본 표</summary>
+      <summary id="raw-heading">Raw samples</summary>
       <div class="row">
-        <select id="raw-session" aria-label="원본 표본을 볼 세션"></select>
+        <select id="raw-session" aria-label="Session for raw samples"></select>
         <div class="actions">
-          <button id="prev-page" type="button" aria-label="이전 페이지">이전</button>
+          <button id="prev-page" type="button" aria-label="Previous page">Previous</button>
           <small id="page-text"></small>
-          <button id="next-page" type="button" aria-label="다음 페이지">다음</button>
+          <button id="next-page" type="button" aria-label="Next page">Next</button>
         </div>
       </div>
-      <div class="table-wrap"><table aria-label="개별 값"><thead><tr><th scope="col" id="raw-index-heading">표본 번호</th><th scope="col" id="value-heading">값</th></tr></thead><tbody id="raw-body"></tbody></table></div>
+      <div class="table-wrap"><table aria-label="Individual values"><thead><tr><th scope="col" id="raw-index-heading">Sample number</th><th scope="col" id="value-heading">Value</th></tr></thead><tbody id="raw-body"></tbody></table></div>
     </details>
   </div>
 </main>
@@ -228,7 +231,7 @@ async function* csvRecords(stream) {
       if (done) {
         const last = record + buffer.replace(/\r$/, '');
         if (last) {
-          if ((last.match(/"/g)?.length ?? 0) % 2) throw new Error('닫히지 않은 CSV 따옴표가 있습니다.');
+          if ((last.match(/"/g)?.length ?? 0) % 2) throw new Error('The CSV contains an unclosed quoted field.');
           yield parseRow(last);
         }
         break;
@@ -249,14 +252,14 @@ async function readSession(file) {
   for await (const row of csvRecords(file.stream())) {
     if (!columns) {
       columns = new Map(row.map((name, index) => [name.trim(), index]));
-      if (!required.every(key => columns.has(key))) throw new Error('MANTA CSV 열 이름을 확인해 주세요.');
+      if (!required.every(key => columns.has(key))) throw new Error('The CSV is missing one or more required MANTA columns.');
       continue;
     }
     const get = key => row[columns.get(key)];
     label ||= get('name');
     if (get('event') !== 'sample') continue;
     const id = get('sensor_id');
-    const type = get('sensor_type_name') || get('sensor_name') || ('센서 ' + (get('sensor_type') || id));
+    const type = get('sensor_type_name') || get('sensor_name') || ('Sensor ' + (get('sensor_type') || id));
     const time = Number(get('elapsed_ns')) / 1e9;
     const raw = get('values')?.trim();
     if (!id || !get('elapsed_ns') || !Number.isFinite(time) || time < 0 || !raw) {
@@ -279,7 +282,7 @@ async function readSession(file) {
     }
     samples++;
   }
-  if (!samples) throw new Error('표시할 센서 표본이 없습니다.');
+  if (!samples) throw new Error('The file contains no sensor samples.');
   const streams = [...sensors.values()].map(sensor => {
     const order = sensor.ordered ? null : sensor.times.map((_, i) => i).sort((a, b) => sensor.times[a] - sensor.times[b]);
     const toTyped = values => Float64Array.from(order ? order.map(i => values[i]) : values);
@@ -419,30 +422,30 @@ function frequencyAtShare(fractions, share) {
 'use strict';
 const $ = id => document.getElementById(id);
 const colors = ['#bb461e','#146ba1','#197b60','#7850aa','#8c6316','#b43271','#455aa8','#457033','#525d6c','#152f68'];
-const format = new Intl.NumberFormat('ko-KR', {maximumFractionDigits: 5});
-const count = new Intl.NumberFormat('ko-KR');
+const format = new Intl.NumberFormat('en-US', {maximumFractionDigits: 5});
+const count = new Intl.NumberFormat('en-US');
 const number = value => Number.isFinite(value) ? format.format(value) : '—';
 const pageSize = 40;
 const laneHeight = 60;
 const laneTop = 10;
 const metrics = [
-  {id:'accel', name:'선형가속도 크기', unit:'m/s²', type:'android.sensor.linear_acceleration', vector:true},
-  {id:'gyro', name:'자이로 회전 속도 크기', unit:'rad/s', type:'android.sensor.gyroscope', vector:true},
-  {id:'audio', name:'마이크 녹음 레벨', unit:'dBFS', type:'manta.audio.rms_dbfs', detail:'수집기가 약 1초마다 기록한 RMS 레벨을 각각 표시합니다.'},
-  {id:'light', name:'조도', unit:'lx', type:'android.sensor.light', detail:'조도 센서가 기록한 이벤트의 밝기 값을 그대로 표시합니다.'},
-  {id:'steps', name:'걸음 감지 이벤트', unit:'', type:'android.sensor.step_detector', detail:'걸음이 감지된 시각에 수집기가 기록한 이벤트 값(보통 1)을 표시합니다.'},
-  {id:'counter', name:'누적 걸음 수', unit:'걸음', type:'android.sensor.step_counter'},
-  {id:'low', name:'마이크 저역 에너지', unit:'dBFS', type:'manta.audio.band_energy', column:0, detail:'수집기가 기록한 500 Hz 미만 저역 에너지입니다.'},
-  {id:'mid', name:'마이크 중역 에너지', unit:'dBFS', type:'manta.audio.band_energy', column:1, detail:'수집기가 기록한 500 Hz 이상 2 kHz 미만 중역 에너지입니다.'},
-  {id:'high', name:'마이크 고역 에너지', unit:'dBFS', type:'manta.audio.band_energy', column:2, detail:'수집기가 기록한 2~8 kHz 고역 에너지입니다.'}
+  {id:'accel', name:'Linear acceleration magnitude', unit:'m/s²', type:'android.sensor.linear_acceleration', vector:true},
+  {id:'gyro', name:'Angular speed magnitude', unit:'rad/s', type:'android.sensor.gyroscope', vector:true},
+  {id:'audio', name:'Microphone level', unit:'dBFS', type:'manta.audio.rms_dbfs', detail:'Shows the RMS level recorded approximately once per second.'},
+  {id:'light', name:'Illuminance', unit:'lx', type:'android.sensor.light', detail:'Shows the illuminance recorded by each light sensor event.'},
+  {id:'steps', name:'Step detection events', unit:'', type:'android.sensor.step_detector', detail:'Shows the event value, usually 1, recorded when a step was detected.'},
+  {id:'counter', name:'Cumulative step count', unit:'steps', type:'android.sensor.step_counter'},
+  {id:'low', name:'Microphone low-band energy', unit:'dBFS', type:'manta.audio.band_energy', column:0, detail:'Shows recorded energy below 500 Hz.'},
+  {id:'mid', name:'Microphone mid-band energy', unit:'dBFS', type:'manta.audio.band_energy', column:1, detail:'Shows recorded energy from 500 Hz up to 2 kHz.'},
+  {id:'high', name:'Microphone high-band energy', unit:'dBFS', type:'manta.audio.band_energy', column:2, detail:'Shows recorded energy in the 2–8 kHz band.'}
 ];
 const frequencyMetrics = [
-  {id:'full-rms', name:'가속도 전체 주파수 크기', unit:'m/s²', type:'android.sensor.accelerometer', spectrumValue:'fullRms',
-    detail:'4초 구간의 X·Y·Z 가속도에서 각 축의 평균을 빼고, 전체 분석 대역의 전력을 합쳐 RMS를 계산합니다.'},
-  {id:'tremor-rms', name:'가속도 8–12 Hz 크기', unit:'m/s²', type:'android.sensor.accelerometer', spectrumValue:'rms',
-    detail:'4초 구간마다 가속도 X·Y·Z를 따로 FFT한 뒤 8–12 Hz 성분의 전력을 합쳐 RMS 크기로 표시합니다.'},
-  {id:'tremor-share', name:'가속도 8–12 Hz 비중', unit:'%', type:'android.sensor.accelerometer', spectrumValue:'share',
-    detail:'4초 구간의 전체 분석 대역 전력 중 8–12 Hz에 해당하는 비율입니다.'}
+  {id:'full-rms', name:'Acceleration RMS across all frequencies', unit:'m/s²', type:'android.sensor.accelerometer', spectrumValue:'fullRms',
+    detail:'Subtracts each axis mean within each 4-second window, then computes RMS from the combined power across the analyzed band.'},
+  {id:'tremor-rms', name:'Acceleration RMS at 8–12 Hz', unit:'m/s²', type:'android.sensor.accelerometer', spectrumValue:'rms',
+    detail:'Applies an FFT to each acceleration axis in each 4-second window and computes RMS from the combined 8–12 Hz power.'},
+  {id:'tremor-share', name:'Acceleration power share at 8–12 Hz', unit:'%', type:'android.sensor.accelerometer', spectrumValue:'share',
+    detail:'Shows the percentage of analyzed power in the 8–12 Hz band for each 4-second window.'}
 ];
 const sessions = [];
 const selected = new Set();
@@ -472,14 +475,14 @@ function rebuildOptions() {
   select.replaceChildren();
   options = new Map();
   const common = document.createElement('optgroup');
-  common.label = '주요 지표';
+  common.label = 'Common metrics';
   select.append(common);
   for (const metric of metrics) {
     options.set(metric.id, metric);
     addOption(common, metric.id, metric.name);
   }
   const frequency = document.createElement('optgroup');
-  frequency.label = '주파수 분석';
+  frequency.label = 'Frequency analysis';
   select.append(frequency);
   for (const metric of frequencyMetrics) {
     options.set(metric.id, metric);
@@ -496,14 +499,14 @@ function rebuildOptions() {
       stream.columns.forEach((_, column) => {
         const id = JSON.stringify([stream.type, occurrence, column]);
         if (raw.has(id)) return;
-        const name = stream.type.replace(/^android\.sensor\./, '') + (occurrence ? ' #' + (occurrence + 1) : '') + ' · 값 ' + (column + 1);
+        const name = stream.type.replace(/^android\.sensor\./, '') + (occurrence ? ' #' + (occurrence + 1) : '') + ' · Component ' + (column + 1);
         raw.set(id, {id, name, type: stream.type, occurrence, column, unit:''});
       });
     }
   }
   if (raw.size) {
     const group = document.createElement('optgroup');
-    group.label = '센서별 원시 성분';
+    group.label = 'Raw sensor components';
     [...raw.values()].sort((a,b) => a.name.localeCompare(b.name)).forEach(metric => {
       options.set(metric.id, metric);
       addOption(group, metric.id, metric.name);
@@ -565,7 +568,7 @@ function swatch(color) {
 }
 
 function renderDatasets() {
-  $('dataset-count').textContent = selected.size + ' / ' + sessions.length + '개 선택';
+  $('dataset-count').textContent = selected.size + ' / ' + sessions.length + ' selected';
   const list = $('dataset-list');
   list.replaceChildren();
   for (const session of sessions) {
@@ -694,9 +697,8 @@ function axes(chart, xMin, xMax, yMin, yMax, xTitle, yTitle, percentage=false, x
   return {x, y, invX, b};
 }
 
-function drawDistribution() {
-  const chart = histogram ? setupCanvas('distribution') : null;
-  if (!chart) return;
+function drawDistribution(chart = histogram && setupCanvas('distribution')) {
+  if (!chart || !histogram) return;
   const {ctx, width, height} = chart;
   const left = 16;
   const right = width - 17;
@@ -705,6 +707,7 @@ function drawDistribution() {
   const max = histogram.max;
   const x = value => left + (value-min)/(max-min)*(right-left);
   const metric = options.get($('metric').value);
+  ctx.font = '12px system-ui, sans-serif';
   ctx.fillStyle = '#536679';
   ctx.strokeStyle = '#dce5eb';
   ctx.textAlign = 'center';
@@ -758,13 +761,74 @@ function drawDistribution() {
   });
 }
 
+function downloadDistribution() {
+  if (!histogram) return;
+  const metric = options.get($('metric').value);
+  const canvas = document.createElement('canvas');
+  const padding = 24;
+  const headerHeight = 106;
+  const width = Math.max(960, $('distribution-chart').clientWidth + 2*padding);
+  const labelWidth = Math.min(300, Math.round(width*.29));
+  const plotHeight = laneTop + laneHeight*series.length + 42;
+  const height = headerHeight + plotHeight + padding;
+  const resolution = Math.min(2, 16384/Math.max(width,height));
+  canvas.width = Math.floor(width*resolution);
+  canvas.height = Math.floor(height*resolution);
+  const ctx = canvas.getContext('2d');
+  ctx.scale(resolution,resolution);
+  ctx.fillStyle = '#fff';
+  ctx.fillRect(0,0,width,height);
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = '#182b3c';
+  ctx.font = '700 22px system-ui, sans-serif';
+  ctx.fillText($('distribution-heading').textContent,padding,28);
+  ctx.font = '13px system-ui, sans-serif';
+  ctx.fillStyle = '#536679';
+  ctx.fillText($('distribution-description').textContent,padding,55,width-2*padding);
+  const markers = ['●','━','◆','○'];
+  let legendX = padding;
+  [...$('distribution-legend').children].forEach((item,index) => {
+    const legend = markers[index] + '  ' + item.textContent.trim();
+    ctx.fillText(legend,legendX,81);
+    legendX += ctx.measureText(legend).width + 22;
+  });
+  [...$('distribution-names').children].forEach((entry,index) => {
+    const [name, countLabel] = entry.children;
+    const center = headerHeight + laneTop + laneHeight*(index+.5);
+    ctx.fillStyle = series[index].session.color;
+    ctx.font = '700 13px system-ui, sans-serif';
+    ctx.fillText(name.textContent,padding,center-9,labelWidth-12);
+    ctx.fillStyle = '#536679';
+    ctx.font = '12px system-ui, sans-serif';
+    ctx.fillText(countLabel.textContent,padding,center+10,labelWidth-12);
+  });
+  ctx.save();
+  ctx.translate(padding+labelWidth,headerHeight);
+  drawDistribution({ctx,width:width-2*padding-labelWidth,height:plotHeight});
+  ctx.restore();
+  canvas.toBlob(blob => {
+    if (!blob) {
+      $('message').dataset.error = 'true';
+      $('message').textContent = 'Could not export the distribution as a PNG.';
+      return;
+    }
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    const metricName = metric.name.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
+    link.download = 'manta-distribution-' + metricName + '.png';
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url),1000);
+  },'image/png');
+}
+
 function drawHistogram() {
   const chart = histogram && $('histogram-details').open ? setupCanvas('histogram') : null;
   if (!chart) return;
   const h = histogram;
   const metric = options.get($('metric').value);
   const scale = axes(chart,h.min,h.max,0,Math.min(1.05, h.peak*1.12),
-    metric.unit ? '센서값 (' + metric.unit + ')' : '센서값','표본 비율 (%)',true);
+    metric.unit ? 'Sensor value (' + metric.unit + ')' : 'Sensor value','Sample share (%)',true);
   histogramScale = scale;
   const {ctx} = chart;
   const {x,y,b} = scale;
@@ -808,7 +872,7 @@ function drawSpectrum() {
   const lower = shape ? 0 : Math.floor(low/step)*step;
   const upper = shape ? (high*1.06 || 1) : Math.max(lower+step, Math.ceil(high/step)*step);
   spectrumScale = axes(chart,lowHz,highHz,lower,upper,
-    '주파수 (Hz)',shape ? '전력 비중 밀도 (%/Hz)' : '가속도 스펙트럼 (dB)');
+    'Frequency (Hz)',shape ? 'Relative power density (%/Hz)' : 'Acceleration spectrum (dB)');
   const {ctx} = chart;
   const {x,y,b} = spectrumScale;
   ctx.fillStyle = '#e5f1ed';
@@ -845,10 +909,10 @@ function updateSpectrum() {
   }
   const shape = $('spectrum-mode').value === 'shape';
   const range = number(minSpectrumHz) + '–' + number(spectrumHz(sharedSpectrumBins-1)) + ' Hz';
-  $('spectrum-description').textContent = '공통 분석 범위 ' + range +
-    '. 상한은 선택한 세션의 유효 구간 중 가장 낮은 원본 샘플링 속도를 기준으로 잡습니다. 음영은 8–12 Hz입니다. ' +
-    (shape ? '곡선은 4초 구간별 정규화 스펙트럼의 평균입니다. 전체 분석 범위의 전력 비중은 100%입니다.'
-      : '곡선은 주파수별 4초 구간 중앙값이며, 1 (m/s²)²/Hz를 기준으로 dB를 표시합니다.');
+  $('spectrum-description').textContent = 'Shared frequency range ' + range +
+    '. The upper limit uses the lowest original sampling rate among valid windows in the selected sessions. Shading marks 8–12 Hz. ' +
+    (shape ? 'The curve averages the normalized spectra of the 4-second windows. Power shares sum to 100% across the analyzed range.'
+      : 'The curve shows the median across 4-second windows at each frequency, in dB relative to 1 (m/s²)²/Hz.');
   const legend = $('spectrum-legend');
   const summary = $('spectrum-summary-body');
   legend.replaceChildren();
@@ -926,21 +990,21 @@ function renderRawTable() {
 function updateView() {
   histogramScale = spectrumScale = null;
   $('distribution-tooltip').hidden = $('hist-tooltip').hidden = $('spectrum-tooltip').hidden = true;
-  $('dataset-count').textContent = selected.size + ' / ' + sessions.length + '개 선택';
+  $('dataset-count').textContent = selected.size + ' / ' + sessions.length + ' selected';
   const metric = options.get($('metric').value);
   const frequency = Boolean(metric.spectrumValue);
   $('distribution-description').textContent = frequency
-    ? '한 줄은 데이터셋 하나, 점 하나는 4초 구간 하나입니다.'
-    : '한 줄은 데이터셋 하나, 점 하나는 표본 하나입니다. 같은 위치의 점이 겹쳐 보일 수 있습니다.';
-  $('stats-heading').textContent = frequency ? '전체 구간 통계' : '전체 표본 통계';
+    ? 'Each row is a dataset. Each dot is one 4-second window.'
+    : 'Each row is a dataset. Each dot is one sample. Dots with the same value may overlap.';
+  $('stats-heading').textContent = frequency ? 'Overall window statistics' : 'Overall sample statistics';
   $('stats-description').textContent = frequency
-    ? '선택한 데이터셋의 유효 4초 구간을 합쳐 계산합니다.'
-    : '선택한 데이터셋의 유효 표본을 합쳐 계산합니다.';
-  $('sample-count-label').textContent = $('stats-count-heading').textContent = frequency ? '구간 수' : '표본 수';
-  $('raw-heading').textContent = frequency ? '4초 구간별 값' : '원본 표본 표';
-  $('raw-index-heading').textContent = frequency ? '구간 번호' : '표본 번호';
-  const method = metric.vector ? '표본마다 √(X² + Y² + Z²)를 계산합니다.'
-    : metric.detail ?? 'values의 ' + ((metric.column ?? 0)+1) + '번째 숫자를 사용합니다.';
+    ? 'Combines valid 4-second windows from the selected datasets.'
+    : 'Combines valid samples from the selected datasets.';
+  $('sample-count-label').textContent = $('stats-count-heading').textContent = frequency ? 'Windows' : 'Samples';
+  $('raw-heading').textContent = frequency ? 'Values by 4-second window' : 'Raw samples';
+  $('raw-index-heading').textContent = frequency ? 'Window number' : 'Sample number';
+  const method = metric.vector ? 'Computes √(X² + Y² + Z²) for each sample.'
+    : metric.detail ?? 'Uses component ' + ((metric.column ?? 0)+1) + ' in the values column.';
   $('method').textContent = metric.type + ' · ' + method;
   series = computeSeries(metric);
   const combined = [];
@@ -958,21 +1022,22 @@ function updateView() {
     name.textContent = s.session.label;
     name.style.color = s.session.color;
     const n = document.createElement('small');
-    n.textContent = s.values.length ? count.format(s.values.length) + (frequency ? '구간' : '개') : '기록 없음';
+    n.textContent = s.values.length ? count.format(s.values.length) + (frequency ? ' windows' : ' samples') : 'No data';
     entry.append(name,n);
     names.append(entry);
   }
   $('distribution').style.height = (laneTop + laneHeight * series.length + 42) + 'px';
   const ready = combined.length > 0;
   const hasSelection = selected.size > 0;
+  $('download-distribution').disabled = !ready;
   $('empty').hidden = ready;
-  $('empty').textContent = !hasSelection ? '데이터셋을 불러오고 비교할 세션을 선택하세요.'
-    : frequency ? '유효한 4초 구간이 없습니다. 원본 가속도 X·Y·Z와 초당 약 40개 이상의 연속 표본이 필요합니다.'
-    : '선택한 세션에 이 지표의 표본이 없습니다.';
+  $('empty').textContent = !hasSelection ? 'Load datasets and select sessions to compare.'
+    : frequency ? 'No valid 4-second windows. This metric requires raw X, Y, and Z acceleration and about 40 consecutive samples per second.'
+    : 'The selected sessions have no samples for this metric.';
   $('distribution-chart').hidden = $('distribution-legend').hidden = $('histogram-details').hidden = $('raw-details').hidden = !ready;
   $('hist-note').textContent = !ready ? '' : histogram.constant !== undefined
-    ? '모든 표본의 값이 ' + number(histogram.constant) + '입니다.'
-    : '공통 구간 ' + histogram.bins + '개 · 구간 폭 ' + number(histogram.width) + (metric.unit ? ' ' + metric.unit : '');
+    ? 'All samples have the value ' + number(histogram.constant) + '.'
+    : histogram.bins + ' shared bins · Width ' + number(histogram.width) + (metric.unit ? ' ' + metric.unit : '');
   const rawSelect = $('raw-session');
   const oldRaw = rawSelect.value;
   rawSelect.replaceChildren();
@@ -1002,9 +1067,9 @@ $('distribution').addEventListener('pointermove', event => {
   const metric = options.get($('metric').value);
   const unit = metric.unit ? ' ' + metric.unit : '';
   tooltip('distribution-tooltip',[s.session.label,
-    '평균 ' + number(s.mean) + unit,
-    '중앙값 ' + number(s.median) + unit,
-    '가운데 50% ' + number(s.q1) + ' ~ ' + number(s.q3) + unit],
+    'Mean ' + number(s.mean) + unit,
+    'Median ' + number(s.median) + unit,
+    'Middle 50% ' + number(s.q1) + ' ~ ' + number(s.q3) + unit],
     event.currentTarget.offsetLeft+event.offsetX, event.offsetY);
 });
 $('distribution').addEventListener('pointerleave', () => { $('distribution-tooltip').hidden = true; });
@@ -1018,7 +1083,7 @@ $('spectrum-zoom').addEventListener('click', event => {
   const button = event.currentTarget;
   const zoom = button.getAttribute('aria-pressed') !== 'true';
   button.setAttribute('aria-pressed',String(zoom));
-  button.textContent = zoom ? '전체 주파수 보기' : '8–12 Hz 주변 확대';
+  button.textContent = zoom ? 'Show all frequencies' : 'Zoom around 8–12 Hz';
   $('spectrum-tooltip').hidden = true;
   drawSpectrum();
 });
@@ -1051,7 +1116,7 @@ $('histogram').addEventListener('pointermove', event => {
   const label = histogramBinLabel(h,i);
   const lines = [label];
   for (const {s, bins} of h.rows) if (s.values.length) {
-    lines.push(s.session.label + ' · ' + number(bins[i]/s.values.length*100) + '% (' + count.format(bins[i]) + '개)');
+    lines.push(s.session.label + ' · ' + number(bins[i]/s.values.length*100) + '% (' + count.format(bins[i]) + ' samples)');
   }
   tooltip('hist-tooltip',lines,event.offsetX,event.offsetY);
 });
@@ -1092,13 +1157,13 @@ const folderKey = files => JSON.stringify(files.map(fileKey));
 
 async function folderFiles() {
   const response = await fetch('/api/datasets');
-  if (!response.ok) throw new Error('MANTA_Analysis 폴더에 Data 폴더가 있는지 확인해 주세요.');
+  if (!response.ok) throw new Error('Make sure the Data folder exists inside MANTA_Analysis.');
   return response.json();
 }
 
 async function getFolderFile(name) {
   const response = await fetch('/api/csv?' + new URLSearchParams({name}));
-  if (!response.ok) throw new Error('CSV를 읽을 수 없습니다.');
+  if (!response.ok) throw new Error('Could not read the CSV file.');
   return new File([await response.blob()], name, {type:'text/csv'});
 }
 
@@ -1115,7 +1180,7 @@ async function importFiles(source, syncFolder=false, background=false) {
     const previousMetric = $('metric').value;
     const selectNew = !background || !sessions.length;
     status.dataset.error = 'false';
-    status.textContent = syncFolder ? 'Data 폴더를 확인하는 중…' : 'CSV 파일을 확인하는 중…';
+    status.textContent = syncFolder ? 'Checking the Data folder…' : 'Checking CSV files…';
     const files = syncFolder ? await source() : source;
     const folderSelection = new Map();
     let changed = false;
@@ -1134,7 +1199,7 @@ async function importFiles(source, syncFolder=false, background=false) {
     for (const [index, file] of files.entries()) {
       const key = fileKey(file);
       if (sessions.some(session => session.key === key)) continue;
-      status.textContent = 'CSV 읽는 중 ' + (index+1) + ' / ' + files.length + ' · ' + file.name;
+      status.textContent = 'Reading CSV ' + (index+1) + ' / ' + files.length + ' · ' + file.name;
       try {
         const data = await reader.read(syncFolder ? await getFolderFile(file.name) : file);
         const id = nextSessionId++;
@@ -1142,15 +1207,15 @@ async function importFiles(source, syncFolder=false, background=false) {
         sessions.push(session);
         if (folderSelection.get(file.name) ?? selectNew) selected.add(id);
         added++;
-        if (data.rejected) notices.push(file.name + ' · 숫자 또는 시간이 없는 행 ' + count.format(data.rejected) + '개');
+        if (data.rejected) notices.push(file.name + ' · ' + count.format(data.rejected) + ' rows with missing or invalid values or timestamps');
       } catch (error) {
         notices.push(file.name + ' · ' + error.message);
       }
     }
     status.dataset.error = String(notices.length > 0);
     const summary = syncFolder
-      ? 'Data 폴더 CSV ' + sessions.filter(session => session.fromFolder).length + '개 불러옴'
-      : added ? added + '개 추가됨' : files.length && !notices.length ? '이미 열려 있는 파일입니다.' : '';
+      ? 'Loaded ' + sessions.filter(session => session.fromFolder).length + ' CSV files from Data'
+      : added ? added + ' files added' : files.length && !notices.length ? 'The selected files are already open.' : '';
     status.textContent = [summary, ...notices].filter(Boolean).join('\n');
     if (syncFolder) folderSnapshot = folderKey(files);
     if (changed || added) {
@@ -1186,13 +1251,14 @@ $('files').addEventListener('change', event => importFiles([...event.target.file
 $('folder').addEventListener('change', event => {
   const files = [...event.target.files].filter(file => /\.csv$/i.test(file.name));
   if (files.length) importFiles(files);
-  else $('message').textContent = '선택한 폴더에 CSV가 없습니다.';
+  else $('message').textContent = 'The selected folder contains no CSV files.';
 });
 $('reload-data').addEventListener('click', () => {
   if (localServer) importFiles(folderFiles, true);
   else $('folder').click();
 });
 $('metric').addEventListener('change', updateView);
+$('download-distribution').addEventListener('click', downloadDistribution);
 $('select-all').addEventListener('click', () => { sessions.forEach(s => selected.add(s.id)); renderDatasets(); updateView(); });
 $('clear-selection').addEventListener('click', () => { selected.clear(); renderDatasets(); updateView(); });
 $('raw-session').addEventListener('change', () => { page = 0; renderRawTable(); });
@@ -1206,8 +1272,8 @@ if (localServer) {
   setInterval(checkFolderChanges, 8000);
 }
 else {
-  $('reload-data').textContent = 'Data 폴더 선택';
-  $('import-help').textContent = '자동으로 불러오려면 MANTA_Analysis 폴더에서 open_viewer.cmd를 실행하세요.';
+  $('reload-data').textContent = 'Select Data folder';
+  $('import-help').textContent = 'Run open_viewer.cmd in MANTA_Analysis to load local files automatically.';
 }
 </script>
 </body>

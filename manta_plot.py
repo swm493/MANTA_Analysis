@@ -15,10 +15,10 @@ DARK_LUX = 1
 NS_PER_SECOND = 1_000_000_000
 COLORS = ("#b64720", "#166799", "#1a7964", "#7546a0", "#8b6915", "#375bb5")
 SHORT_LABELS = {
-    "헐렁한 바지에 넣고 걷기": "헐렁한 바지 주머니",
-    "손에 쥐고 걷기": "손에 쥐고 걷기",
-    "상의 주머니에 넣고 걷기": "상의 주머니",
-    "손에 쥐고 주머니": "손에 쥐고 주머니",
+    "Walking, loose trouser pocket": "Loose trouser pocket",
+    "Walking, upper garment pocket": "Upper garment pocket",
+    "Seated, coat pocket, screen inward": "Seated, coat pocket",
+    "Seated, left coat pocket, screen inward, noise": "Seated, coat pocket, noise",
 }
 SENSORS = {
     "android.sensor.linear_acceleration": "accel",
@@ -170,18 +170,18 @@ def scale(value, ticks, start, end):
 def plot_distributions(sessions):
     count = len(sessions)
     min_windows, max_windows = min(len(s.times) for s in sessions), max(len(s.times) for s in sessions)
-    count_text = str(min_windows) if min_windows == max_windows else f"{min_windows}~{max_windows}"
-    title = "휴대폰을 둔 위치에 따라 달라진 센서값"
+    count_text = str(min_windows) if min_windows == max_windows else f"{min_windows}–{max_windows}"
+    title = "Sensor readings by phone placement"
     body = [text(38, 60, title, 38, weight=700), text(40, 96,
-        f"{count}개 측정 세션 · 세션당 {count_text}개의 5초 구간 · 점 하나는 5초 구간 하나", 20, MUTED)]
+        f"{count} sessions · {count_text} windows per session · Each dot is one 5-second window", 20, MUTED)]
     row_height = 45
     card_height = 132 + count * row_height
     size = 698
     panels = (
-        ("accel", "선형가속도 크기", "m/s²", 2),
-        ("gyro", "자이로 회전 속도", "rad/s", 0.5),
-        ("audio", "마이크 녹음 레벨", "dBFS", 10),
-        ("light", "1 lx 이하였던 시간 비율", "%", 25),
+        ("accel", "Linear acceleration magnitude", "m/s²", 2),
+        ("gyro", "Angular speed", "rad/s", 0.5),
+        ("audio", "Microphone level", "dBFS", 10),
+        ("light", "Time at 1 lx or below", "%", 25),
     )
     for index, (key, heading, unit, tick_step) in enumerate(panels):
         x = 38 + (index % 2) * (size + 22)
@@ -201,7 +201,7 @@ def plot_distributions(sessions):
             body.append(text(x + 23, ypos + 6, label, 17, session.color, 700))
             values = [v for v in session.values[key] if v is not None]
             if not values:
-                body.append(text(left + 12, ypos + 6, "기록 없음", 16, MUTED))
+                body.append(text(left + 12, ypos + 6, "No data", 16, MUTED))
                 continue
             for point, value in enumerate(values):
                 jitter = ((point * 17) % 23 - 11) * 1.15
@@ -210,15 +210,15 @@ def plot_distributions(sessions):
             body += [line(scale(lo, marks, left, right), ypos, scale(hi, marks, left, right), ypos, session.color, 6),
                      dot(scale(mid, marks, left, right), ypos, 5, "#ffffff", outline=session.color)]
     footer = 124 + 2 * card_height + 20
-    body += [text(40, footer + 32, "굵은 선은 가운데 50%, 흰 점은 중앙값. 가속도·자이로·마이크는 각 구간의 중앙값을 사용했습니다.", 18, MUTED),
-             text(40, footer + 59, "조도는 관측 사이에 마지막 측정값을 유지했습니다. dBFS는 휴대폰에 녹음된 신호의 상대 크기입니다.", 18, MUTED)]
+    body += [text(40, footer + 32, "The thick line marks the middle 50%. The white dot marks the median. Acceleration, gyroscope, and audio use window medians.", 18, MUTED),
+             text(40, footer + 59, "The last light reading is held until the next one. dBFS measures the recorded signal relative to digital full scale.", 18, MUTED)]
     return svg(1494, footer + 80, title, body)
 
 
 def plot_timelines(sessions):
-    title = "측정 중 센서값이 어떻게 변했나"
+    title = "Sensor readings over time"
     body = [text(38, 60, title, 38, weight=700),
-            text(40, 96, "각 점은 5초 구간의 중앙값 또는 걸음 감지 이벤트 수입니다.", 20, MUTED)]
+            text(40, 96, "Each point shows the median reading or step event count for a 5-second window.", 20, MUTED)]
     for index, session in enumerate(sessions):
         x = 43 + (index % 4) * 353
         y = 134 + (index // 4) * 30
@@ -230,10 +230,10 @@ def plot_timelines(sessions):
     interval = max(10, math.ceil(end / 60) * 10)
     time_axis = [0, math.ceil(end / interval) * interval]
     panels = (
-        ("accel", "선형가속도 크기", "m/s²", 2),
-        ("gyro", "자이로 회전 속도", "rad/s", 0.5),
-        ("audio", "마이크 녹음 레벨", "dBFS", 10),
-        ("steps", "걸음 감지 이벤트 수", "건 / 5초", 3),
+        ("accel", "Linear acceleration magnitude", "m/s²", 2),
+        ("gyro", "Angular speed", "rad/s", 0.5),
+        ("audio", "Microphone level", "dBFS", 10),
+        ("steps", "Step event count", "events / 5 s", 3),
     )
     for index, (key, heading, unit, tick_step) in enumerate(panels):
         x = 38 + (index % 2) * (size + 22)
@@ -263,7 +263,7 @@ def plot_timelines(sessions):
                 body.append(dot(xpos, ypos, 2.3, session.color))
                 previous = (xpos, ypos)
     footer = panel_top + 2 * height + 20
-    body.append(text(40, footer + 32, "가로축은 각 세션의 측정 시작을 기준으로 한 경과 시간(초)입니다.", 18, MUTED))
+    body.append(text(40, footer + 32, "The horizontal axis shows seconds elapsed since the start of each session.", 18, MUTED))
     return svg(1494, footer + 55, title, body)
 
 
