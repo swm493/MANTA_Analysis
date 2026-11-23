@@ -476,6 +476,8 @@ const frequencyMetrics = [
 const sessions = [];
 const selected = new Set();
 const metricCache = new WeakMap();
+const distributionBitmaps = new Map();
+const distributionPixelLimit = 8_000_000;
 const localServer = location.protocol === 'http:' && location.hostname === '127.0.0.1';
 let importing = false;
 let nextSessionId = 0;
@@ -489,6 +491,7 @@ let sharedSpectrumBins = 0;
 let histogram;
 let page = 0;
 let drawnDistribution;
+let distributionPixels = 0;
 let redrawPending = false;
 
 function addOption(parent, value, text) {
@@ -824,6 +827,35 @@ function drawSampleDots(ctx, values, x, left, right, center) {
   }
 }
 
+function distributionBitmap(width,height,pixelRatio) {
+  const key = JSON.stringify([$('metric').value,series.map(s => s.session.id),histogram.min,histogram.max,width,height,pixelRatio]);
+  const cached = distributionBitmaps.get(key);
+  if (cached) {
+    distributionBitmaps.delete(key);
+    distributionBitmaps.set(key,cached);
+    return cached;
+  }
+
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.round(width*pixelRatio);
+  canvas.height = Math.round(height*pixelRatio);
+  const ctx = canvas.getContext('2d');
+  ctx.scale(pixelRatio,pixelRatio);
+  drawDistribution({ctx,width,height});
+
+  const pixels = canvas.width*canvas.height;
+  if (pixels <= distributionPixelLimit) {
+    while (distributionPixels + pixels > distributionPixelLimit) {
+      const [oldestKey,oldest] = distributionBitmaps.entries().next().value;
+      distributionPixels -= oldest.width*oldest.height;
+      distributionBitmaps.delete(oldestKey);
+    }
+    distributionBitmaps.set(key,canvas);
+    distributionPixels += pixels;
+  }
+  return canvas;
+}
+
 function downloadDistribution() {
   if (!histogram) return;
   const metric = options.get($('metric').value);
@@ -865,10 +897,9 @@ function downloadDistribution() {
     ctx.font = '12px system-ui, sans-serif';
     ctx.fillText(countLabel.textContent,padding,center+10,labelWidth-12);
   });
-  ctx.save();
-  ctx.translate(padding+labelWidth,headerHeight);
-  drawDistribution({ctx,width:width-2*padding-labelWidth,height:plotHeight});
-  ctx.restore();
+  const plotWidth = width-2*padding-labelWidth;
+  const bitmap = distributionBitmap(plotWidth,plotHeight,resolution);
+  ctx.drawImage(bitmap,padding+labelWidth,headerHeight,plotWidth,plotHeight);
   canvas.toBlob(blob => {
     if (!blob) {
       $('message').dataset.error = 'true';
@@ -1042,13 +1073,16 @@ function drawScreenDistribution() {
     drawnDistribution = undefined;
     return;
   }
-  const {width,height} = $('distribution').getBoundingClientRect();
+  const canvas = $('distribution');
+  const {width,height} = canvas.getBoundingClientRect();
+  if (width < 100 || height < 80) return;
   const pixelRatio = window.devicePixelRatio || 1;
   const last = drawnDistribution;
   if (last?.series === series && last.width === width && last.height === height && last.pixelRatio === pixelRatio) return;
-  const chart = setupCanvas('distribution');
-  if (!chart) return;
-  drawDistribution(chart);
+  const bitmap = distributionBitmap(width,height,pixelRatio);
+  canvas.width = bitmap.width;
+  canvas.height = bitmap.height;
+  canvas.getContext('2d').drawImage(bitmap,0,0);
   drawnDistribution = {series,width,height,pixelRatio};
 }
 
