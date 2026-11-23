@@ -1,0 +1,1214 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MANTA 센서 데이터 비교</title>
+<style>
+:root{color-scheme:light;--ink:#182b3c;--muted:#536679;--line:#dce5eb;--surface:#fff;--back:#f2f6f8;--accent:#176352;--soft:#e8f4ef}
+*{box-sizing:border-box}
+body{margin:0;background:var(--back);color:var(--ink);font:15px/1.55 "Malgun Gothic","Apple SD Gothic Neo",system-ui,sans-serif}
+header,main{max-width:1500px;margin:auto;padding:0 clamp(16px,4vw,52px)}
+header{padding-top:30px;padding-bottom:24px;display:flex;align-items:end;justify-content:space-between;gap:16px;flex-wrap:wrap}
+h1,h2,p{margin:0}h1{font-size:clamp(24px,4vw,36px);letter-spacing:-.06em}h2{font-size:18px;letter-spacing:-.04em}
+header p,.help,small{color:var(--muted)}header p{margin-top:4px}
+main{display:grid;grid-template-columns:minmax(240px,306px) minmax(0,1fr);gap:18px;padding-bottom:30px;align-items:start}
+aside,.content{display:grid;gap:14px;min-width:0}
+.card{border:1px solid var(--line);background:var(--surface);border-radius:16px;padding:18px;min-width:0}
+label.control{display:block;margin-bottom:6px;font-weight:700}
+select,button{font:inherit;color:inherit;background:#fff;border:1px solid #bfcdd7;border-radius:8px;padding:7px 10px}
+select{width:100%;text-overflow:ellipsis}
+button{cursor:pointer}button:hover{background:var(--soft)}button:disabled{opacity:.45;cursor:default}
+button:focus-visible,select:focus-visible,input:focus-visible,canvas:focus-visible,summary:focus-visible{outline:3px solid #3e9a85;outline-offset:2px}
+.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:700;padding:9px 14px}.primary:hover{background:#104e41}
+.row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:space-between}
+.actions{display:flex;gap:6px;flex-wrap:wrap}
+.actions select{width:auto}
+button[aria-pressed=true]{background:var(--soft);border-color:var(--accent);color:var(--accent)}
+.help{font-size:13px;margin-top:8px;overflow-wrap:anywhere}
+#method{background:#f3f8f7;border-radius:8px;padding:10px}
+#dataset-list{display:grid;gap:6px;max-height:430px;overflow:auto;margin-top:10px}
+.dataset{display:grid;grid-template-columns:auto auto minmax(0,1fr);gap:8px;align-items:start;padding:9px 7px;border:1px solid var(--line);border-radius:8px;cursor:pointer}
+.dataset:has(:checked){background:#f5faf8}
+.dataset strong,.dataset small{display:block;overflow-wrap:anywhere}
+.dataset input{margin:5px 0;accent-color:var(--accent)}
+.swatch{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--color);flex:none;vertical-align:middle}
+.dataset .swatch{margin-top:7px}
+#message{margin-top:10px;font-size:13px;white-space:pre-line;overflow-wrap:anywhere}
+#message:empty{display:none}
+#message[data-error=true]{color:#a03628}
+.metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0}
+.stat{padding:10px 12px;background:#f2f8f6;border-radius:9px;min-width:0}
+.stat span{display:block;color:var(--muted);font-size:12px}
+.stat strong{display:block;font-size:clamp(17px,2.4vw,25px);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.table-wrap{overflow:auto}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;font-size:13px}
+td,th{padding:7px 8px;text-align:right;border-bottom:1px solid #e9eff3;white-space:nowrap}
+td:first-child,th:first-child{text-align:left}th{color:var(--muted);font-weight:600}
+td .swatch{margin-right:6px}
+.chart{position:relative;margin-top:10px}canvas{width:100%;display:block}
+#distribution-chart{display:grid;grid-template-columns:minmax(90px,24%) minmax(0,1fr);gap:4px}
+.distribution-names{padding-top:10px}
+.distribution-name{height:60px;display:flex;flex-direction:column;justify-content:center;overflow-wrap:anywhere;padding-right:6px;line-height:1.25}
+.distribution-name strong{font-size:13px}
+.distribution-name small{margin-top:4px}
+#distribution{cursor:default}#histogram{height:245px}#spectrum{height:310px}
+.spectrum-summary{margin-top:18px;border-top:1px solid var(--line);padding-top:13px}
+.spectrum-summary h3{margin:0;font-size:15px}
+.spectrum-summary .table-wrap{margin-top:8px}
+.spectrum-summary th:first-child{min-width:150px}
+.spectrum-summary td:first-child{white-space:normal}
+.tremor-band{background:#edf6f2;color:var(--accent);font-weight:600}
+.tooltip{position:absolute;pointer-events:none;z-index:1;background:#152b3d;color:#fff;padding:7px 9px;border-radius:7px;font-size:12px;white-space:pre-line;max-width:90%}
+.legend{display:flex;flex-wrap:wrap;gap:5px 15px;font-size:12px;margin-top:10px;color:var(--muted)}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend-marker{display:inline-block;width:9px;height:9px;background:currentColor}
+.legend-sample{border-radius:50%;opacity:.5}
+.legend-iqr{width:18px;height:4px;border-radius:2px}
+.legend-mean{transform:rotate(45deg)}
+.legend-median{border:2px solid currentColor;border-radius:50%;background:#fff}
+.empty{color:var(--muted);padding:24px 0;text-align:center}
+summary{cursor:pointer;font-weight:700}details .row{margin:10px 0}details select{max-width:330px}
+#page-text{min-width:92px;text-align:center;font-size:13px}
+[hidden]{display:none!important}
+@media(max-width:800px){main{grid-template-columns:minmax(0,1fr)}aside{grid-template-columns:1fr 1fr}header{padding-top:20px}}
+@media(max-width:530px){aside{grid-template-columns:1fr}.card{padding:13px}.distribution-name strong{font-size:12px}}
+</style>
+</head>
+<body>
+<header>
+  <div><h1>MANTA 센서 데이터 비교</h1><p>CSV를 열고 세션별 원본 표본을 비교하세요.</p></div>
+  <div class="actions">
+    <button class="primary" id="reload-data" type="button">Data 다시 읽기</button>
+    <button id="open-files" type="button">CSV 파일 추가</button>
+  </div>
+  <input id="files" type="file" accept=".csv,text/csv" multiple hidden>
+  <input id="folder" type="file" webkitdirectory multiple hidden>
+</header>
+<main>
+  <aside>
+    <section class="card" aria-labelledby="dataset-title">
+      <div class="row"><h2 id="dataset-title">데이터셋</h2><small id="dataset-count">0개 선택</small></div>
+      <div id="dataset-list"></div>
+      <div class="actions" id="selection-actions" hidden>
+        <button id="select-all" type="button">모두 선택</button><button id="clear-selection" type="button">선택 해제</button>
+      </div>
+      <p id="import-help" class="help">Data 폴더의 CSV를 불러옵니다.</p>
+      <p id="message" role="status" aria-live="polite"></p>
+    </section>
+    <section class="card">
+      <label class="control" for="metric">비교 지표</label>
+      <select id="metric"></select>
+      <p id="method" class="help"></p>
+    </section>
+  </aside>
+  <div class="content">
+    <section class="card" aria-labelledby="distribution-heading">
+      <h2 id="distribution-heading">데이터셋별 분포</h2>
+      <p class="help" id="distribution-description">한 줄은 데이터셋 하나, 점 하나는 표본 하나입니다. 같은 위치의 점이 겹쳐 보일 수 있습니다.</p>
+      <div class="legend" id="distribution-legend" hidden>
+        <span><i class="legend-marker legend-sample" aria-hidden="true"></i>표본</span>
+        <span><i class="legend-marker legend-iqr" aria-hidden="true"></i>가운데 50%</span>
+        <span><i class="legend-marker legend-mean" aria-hidden="true"></i>평균</span>
+        <span><i class="legend-marker legend-median" aria-hidden="true"></i>중앙값</span>
+      </div>
+      <p class="empty" id="empty">CSV를 추가하고 비교할 데이터셋을 선택하세요.</p>
+      <div class="chart" id="distribution-chart" hidden>
+        <div class="distribution-names" id="distribution-names"></div>
+        <canvas id="distribution" aria-label="데이터셋별 표본 분포, 평균, 중앙값과 가운데 50%"></canvas>
+        <div class="tooltip" id="distribution-tooltip" hidden></div>
+      </div>
+    </section>
+    <section class="card" id="spectrum-panel" aria-labelledby="spectrum-heading" hidden>
+      <div class="row">
+        <h2 id="spectrum-heading">가속도 주파수 스펙트럼</h2>
+        <div class="actions">
+          <select id="spectrum-mode" aria-label="스펙트럼 비교 방식">
+            <option value="absolute">절대 세기</option>
+            <option value="shape">전체 대비 비중</option>
+          </select>
+          <button id="spectrum-zoom" type="button" aria-pressed="false">8–12 Hz 주변 확대</button>
+        </div>
+      </div>
+      <p class="help" id="spectrum-description"></p>
+      <div class="legend" id="spectrum-legend"></div>
+      <p class="help" id="spectrum-empty" hidden>현재 비교 방식에서 표시할 스펙트럼 값이 없습니다.</p>
+      <div class="chart" id="spectrum-chart">
+        <canvas id="spectrum" aria-label="데이터셋별 가속도 주파수 스펙트럼"></canvas>
+        <div class="tooltip" id="spectrum-tooltip" hidden></div>
+      </div>
+      <div class="spectrum-summary">
+        <h3>데이터셋별 움직임 범위와 주파수 비중</h3>
+        <p class="help">RMS 범위는 4초 구간별 움직임 크기의 5~95백분위입니다. 대역별 비중은 각 4초 구간의 비율을 평균합니다. 전력 90% 범위는 이 평균 비중을 주파수순으로 더해 누적 5%와 95%에 도달하는 지점 사이입니다.</p>
+        <div class="table-wrap">
+          <table aria-label="데이터셋별 움직임 범위와 주파수 전력 비중">
+            <thead><tr>
+              <th scope="col">데이터셋</th>
+              <th scope="col">4초 구간</th>
+              <th scope="col">RMS 중앙값 (m/s²)</th>
+              <th scope="col">RMS 5~95백분위 (m/s²)</th>
+              <th scope="col">전력 90% 범위 (Hz)</th>
+              <th scope="col">2 Hz 미만</th>
+              <th scope="col">2~8 Hz 미만</th>
+              <th scope="col" class="tremor-band">8~12 Hz</th>
+              <th scope="col">12 Hz 초과</th>
+            </tr></thead>
+            <tbody id="spectrum-summary-body"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+    <section class="card" aria-labelledby="stats-heading">
+      <h2 id="stats-heading">전체 표본 통계</h2>
+      <p class="help" id="stats-description">선택한 데이터셋의 유효 표본을 합쳐 계산합니다.</p>
+      <div class="metrics">
+        <div class="stat"><span>평균</span><strong id="mean">—</strong></div>
+        <div class="stat"><span>중앙값</span><strong id="median">—</strong></div>
+        <div class="stat"><span id="sample-count-label">표본 수</span><strong id="sample-count">0</strong></div>
+      </div>
+      <div class="table-wrap" id="stats-wrap" hidden>
+        <table aria-label="세션별 통계"><thead><tr><th scope="col">세션</th><th scope="col" id="stats-count-heading">표본 수</th><th scope="col">평균</th><th scope="col">중앙값</th><th scope="col">가장 많이 모인 구간</th></tr></thead><tbody id="stats-body"></tbody></table>
+      </div>
+    </section>
+    <details class="card" id="histogram-details" hidden>
+      <summary>구간별 표본 비율</summary>
+      <p class="help">가로축은 센서값, 세로축은 각 세션 표본 중 해당 구간에 들어간 비율입니다. 모든 세션에 같은 구간을 적용합니다.</p>
+      <div class="chart" id="histogram-chart" hidden>
+        <canvas id="histogram" aria-label="세션별 센서값 분포 히스토그램"></canvas>
+        <div class="tooltip" id="hist-tooltip" hidden></div>
+      </div>
+      <p class="help" id="hist-note"></p>
+    </details>
+    <details class="card" id="raw-details" hidden>
+      <summary id="raw-heading">원본 표본 표</summary>
+      <div class="row">
+        <select id="raw-session" aria-label="원본 표본을 볼 세션"></select>
+        <div class="actions">
+          <button id="prev-page" type="button" aria-label="이전 페이지">이전</button>
+          <small id="page-text"></small>
+          <button id="next-page" type="button" aria-label="다음 페이지">다음</button>
+        </div>
+      </div>
+      <div class="table-wrap"><table aria-label="개별 값"><thead><tr><th scope="col" id="raw-index-heading">표본 번호</th><th scope="col" id="value-heading">값</th></tr></thead><tbody id="raw-body"></tbody></table></div>
+    </details>
+  </div>
+</main>
+
+<script id="csv-reader">
+const CSV_FIELDS = /,(?:"((?:[^"]|"")*)"|([^,]*))/g;
+
+function parseRow(line) {
+  return Array.from((',' + line).matchAll(CSV_FIELDS), match =>
+    match[1] === undefined ? match[2] : match[1].replace(/""/g, '"'));
+}
+
+async function* csvRecords(stream) {
+  const reader = stream.getReader();
+  const decoder = new TextDecoder();
+  let buffer = '';
+  let record = '';
+  let inQuotes = false;
+  try {
+    for (;;) {
+      const {value, done} = await reader.read();
+      buffer += done ? decoder.decode() : decoder.decode(value, {stream: true});
+      let start = 0;
+      for (let next = buffer.indexOf('\n'); next !== -1; next = buffer.indexOf('\n', start)) {
+        const line = buffer.slice(start, next).replace(/\r$/, '');
+        start = next + 1;
+        record += line;
+        if ((line.match(/"/g)?.length ?? 0) % 2) inQuotes = !inQuotes;
+        if (inQuotes) record += '\n';
+        else {
+          if (record) yield parseRow(record);
+          record = '';
+        }
+      }
+      buffer = buffer.slice(start);
+      if (done) {
+        const last = record + buffer.replace(/\r$/, '');
+        if (last) {
+          if ((last.match(/"/g)?.length ?? 0) % 2) throw new Error('닫히지 않은 CSV 따옴표가 있습니다.');
+          yield parseRow(last);
+        }
+        break;
+      }
+    }
+  } finally {
+    reader.releaseLock();
+  }
+}
+
+async function readSession(file) {
+  const required = ['elapsed_ns', 'name', 'event', 'sensor_id', 'sensor_type_name', 'values'];
+  let columns;
+  let label;
+  let rejected = 0;
+  let samples = 0;
+  const sensors = new Map();
+  for await (const row of csvRecords(file.stream())) {
+    if (!columns) {
+      columns = new Map(row.map((name, index) => [name.trim(), index]));
+      if (!required.every(key => columns.has(key))) throw new Error('MANTA CSV 열 이름을 확인해 주세요.');
+      continue;
+    }
+    const get = key => row[columns.get(key)];
+    label ||= get('name');
+    if (get('event') !== 'sample') continue;
+    const id = get('sensor_id');
+    const type = get('sensor_type_name') || get('sensor_name') || ('센서 ' + (get('sensor_type') || id));
+    const time = Number(get('elapsed_ns')) / 1e9;
+    const raw = get('values')?.trim();
+    if (!id || !get('elapsed_ns') || !Number.isFinite(time) || time < 0 || !raw) {
+      rejected++;
+      continue;
+    }
+    const values = raw.split(/\s+/).map(Number);
+    if (!values.some(Number.isFinite)) { rejected++; continue; }
+    const key = JSON.stringify([type, id]);
+    if (!sensors.has(key)) {
+      sensors.set(key, {type, id, name: get('sensor_name') || type, times: [], columns: [], ordered: true});
+    }
+    const sensor = sensors.get(key);
+    const index = sensor.times.length;
+    if (index && time < sensor.times[index - 1]) sensor.ordered = false;
+    sensor.times.push(time);
+    for (let i = 0; i < Math.max(values.length, sensor.columns.length); i++) {
+      sensor.columns[i] ??= Array(index).fill(NaN);
+      sensor.columns[i].push(Number.isFinite(values[i]) ? values[i] : NaN);
+    }
+    samples++;
+  }
+  if (!samples) throw new Error('표시할 센서 표본이 없습니다.');
+  const streams = [...sensors.values()].map(sensor => {
+    const order = sensor.ordered ? null : sensor.times.map((_, i) => i).sort((a, b) => sensor.times[a] - sensor.times[b]);
+    const toTyped = values => Float64Array.from(order ? order.map(i => values[i]) : values);
+    return {type: sensor.type, id: sensor.id, name: sensor.name, times: toTyped(sensor.times), columns: sensor.columns.map(toTyped)};
+  });
+  return {label: label || file.name, fileName: file.name, samples, rejected, streams};
+}
+</script>
+
+<script id="spectral-analysis">
+const spectrumSeconds = 4;
+const spectrumRate = 64;
+const spectrumLength = spectrumSeconds * spectrumRate;
+const minSpectrumHz = 1/spectrumSeconds;
+const maxSpectrumBin = spectrumLength/2-1;
+const tremorLowHz = 8;
+const tremorHighHz = 12;
+const spectrumHz = index => (index+1)/spectrumSeconds;
+const hann = Array.from({length:spectrumLength}, (_, i) => .5-.5*Math.cos(2*Math.PI*i/(spectrumLength-1)));
+const powerScale = 2/(spectrumLength*hann.reduce((sum, w) => sum+w*w, 0));
+const spectralCache = new WeakMap();
+
+function addAxisPower(values, power) {
+  const n = values.length;
+  const real = new Float64Array(n);
+  const imag = new Float64Array(n);
+  const baseline = values[0];
+  const meanOffset = values.reduce((sum, value) => sum+(value-baseline), 0)/n;
+  for (let i=0, reversed=0; i<n; i++) {
+    real[reversed] = (values[i]-baseline-meanOffset)*hann[i];
+    let bit = n >>> 1;
+    while (reversed & bit) {
+      reversed ^= bit;
+      bit >>>= 1;
+    }
+    reversed |= bit;
+  }
+  for (let size=2; size<=n; size*=2) {
+    const half = size/2;
+    for (let j=0; j<half; j++) {
+      const phase = -2*Math.PI*j/size;
+      const c = Math.cos(phase);
+      const s = Math.sin(phase);
+      for (let left=j; left<n; left+=size) {
+        const right = left+half;
+        const re = c*real[right]-s*imag[right];
+        const im = s*real[right]+c*imag[right];
+        real[right] = real[left]-re;
+        imag[right] = imag[left]-im;
+        real[left] += re;
+        imag[left] += im;
+      }
+    }
+  }
+  for (let i=0; i<power.length; i++) {
+    const bin = i+1;
+    power[i] += (real[bin]**2+imag[bin]**2)*powerScale;
+  }
+}
+
+function spectrumForStream(stream) {
+  if (!stream || stream.columns.length<3 || stream.times.length<2) return [];
+  if (spectralCache.has(stream)) return spectralCache.get(stream);
+  const {times, columns} = stream;
+  const results = [];
+  const end = times.at(-1);
+  let sourceIndex = 0;
+  let sampleIndex = 0;
+  for (let start=Math.ceil(times[0]); start+spectrumSeconds<=end; start+=spectrumSeconds) {
+    while (times[sampleIndex]<start) sampleIndex++;
+    let updates = 0;
+    while (times[sampleIndex]<start+spectrumSeconds) {
+      if (sampleIndex===0 || times[sampleIndex]>times[sampleIndex-1]) updates++;
+      sampleIndex++;
+    }
+    // A 40 Hz minimum keeps the 8–12 Hz comparison available.
+    if (updates<160) continue;
+    const axes = Array.from({length:3}, () => new Float64Array(spectrumLength));
+    let valid = true;
+    for (let i=0; i<spectrumLength && valid; i++) {
+      const time = start+i/spectrumRate;
+      while (sourceIndex<times.length-2 && times[sourceIndex+1]<=time) {
+        sourceIndex++;
+      }
+      const t0 = times[sourceIndex];
+      const t1 = times[sourceIndex+1];
+      const duration = t1-t0;
+      if (duration<=0 || duration>.060 || time<t0 || time>t1) {
+        valid = false;
+        break;
+      }
+      const fraction = (time-t0)/duration;
+      for (let axis=0; axis<3; axis++) {
+        const a = columns[axis][sourceIndex];
+        const b = columns[axis][sourceIndex+1];
+        if (!Number.isFinite(a) || !Number.isFinite(b)) {
+          valid = false;
+          break;
+        }
+        axes[axis][i] = a+(b-a)*fraction;
+      }
+    }
+    if (!valid) continue;
+    // Use the original sampling cadence to bound the spectrum below Nyquist.
+    const supportedBins = Math.min(maxSpectrumBin, Math.ceil(updates/2)-1);
+    const power = new Float64Array(supportedBins);
+    for (const axis of axes) addAxisPower(axis, power);
+    results.push(power);
+  }
+  spectralCache.set(stream, results);
+  return results;
+}
+
+function measureSpectrum(power, binCount) {
+  let total = 0;
+  let tremor = 0;
+  for (let i=0; i<binCount; i++) {
+    const hz = spectrumHz(i);
+    total += power[i];
+    if (hz>=tremorLowHz && hz<=tremorHighHz) tremor += power[i];
+  }
+  return {power,total,fullRms:Math.sqrt(total),rms:Math.sqrt(tremor),
+    share:total>0 ? 100*tremor/total : NaN};
+}
+
+function frequencyAtShare(fractions, share) {
+  let cumulative = 0;
+  for (let i=0; i<fractions.length; i++) {
+    cumulative += fractions[i];
+    if (cumulative>=share) return spectrumHz(i);
+  }
+  return NaN;
+}
+</script>
+
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const colors = ['#bb461e','#146ba1','#197b60','#7850aa','#8c6316','#b43271','#455aa8','#457033','#525d6c','#152f68'];
+const format = new Intl.NumberFormat('ko-KR', {maximumFractionDigits: 5});
+const count = new Intl.NumberFormat('ko-KR');
+const number = value => Number.isFinite(value) ? format.format(value) : '—';
+const pageSize = 40;
+const laneHeight = 60;
+const laneTop = 10;
+const metrics = [
+  {id:'accel', name:'선형가속도 크기', unit:'m/s²', type:'android.sensor.linear_acceleration', vector:true},
+  {id:'gyro', name:'자이로 회전 속도 크기', unit:'rad/s', type:'android.sensor.gyroscope', vector:true},
+  {id:'audio', name:'마이크 녹음 레벨', unit:'dBFS', type:'manta.audio.rms_dbfs', detail:'수집기가 약 1초마다 기록한 RMS 레벨을 각각 표시합니다.'},
+  {id:'light', name:'조도', unit:'lx', type:'android.sensor.light', detail:'조도 센서가 기록한 이벤트의 밝기 값을 그대로 표시합니다.'},
+  {id:'steps', name:'걸음 감지 이벤트', unit:'', type:'android.sensor.step_detector', detail:'걸음이 감지된 시각에 수집기가 기록한 이벤트 값(보통 1)을 표시합니다.'},
+  {id:'counter', name:'누적 걸음 수', unit:'걸음', type:'android.sensor.step_counter'},
+  {id:'low', name:'마이크 저역 에너지', unit:'dBFS', type:'manta.audio.band_energy', column:0, detail:'수집기가 기록한 500 Hz 미만 저역 에너지입니다.'},
+  {id:'mid', name:'마이크 중역 에너지', unit:'dBFS', type:'manta.audio.band_energy', column:1, detail:'수집기가 기록한 500 Hz 이상 2 kHz 미만 중역 에너지입니다.'},
+  {id:'high', name:'마이크 고역 에너지', unit:'dBFS', type:'manta.audio.band_energy', column:2, detail:'수집기가 기록한 2~8 kHz 고역 에너지입니다.'}
+];
+const frequencyMetrics = [
+  {id:'full-rms', name:'가속도 전체 주파수 크기', unit:'m/s²', type:'android.sensor.accelerometer', spectrumValue:'fullRms',
+    detail:'4초 구간의 X·Y·Z 가속도에서 각 축의 평균을 빼고, 전체 분석 대역의 전력을 합쳐 RMS를 계산합니다.'},
+  {id:'tremor-rms', name:'가속도 8–12 Hz 크기', unit:'m/s²', type:'android.sensor.accelerometer', spectrumValue:'rms',
+    detail:'4초 구간마다 가속도 X·Y·Z를 따로 FFT한 뒤 8–12 Hz 성분의 전력을 합쳐 RMS 크기로 표시합니다.'},
+  {id:'tremor-share', name:'가속도 8–12 Hz 비중', unit:'%', type:'android.sensor.accelerometer', spectrumValue:'share',
+    detail:'4초 구간의 전체 분석 대역 전력 중 8–12 Hz에 해당하는 비율입니다.'}
+];
+const sessions = [];
+const selected = new Set();
+const localServer = location.protocol === 'http:' && location.hostname === '127.0.0.1';
+let importing = false;
+let nextSessionId = 0;
+let folderSnapshot = null;
+let options = new Map();
+let series = [];
+let histogramScale;
+let spectrumScale;
+let spectrumTraces = [];
+let sharedSpectrumBins = 0;
+let histogram;
+let page = 0;
+
+function addOption(parent, value, text) {
+  const option = document.createElement('option');
+  option.value = value;
+  option.textContent = text;
+  parent.append(option);
+}
+
+function rebuildOptions() {
+  const select = $('metric');
+  const previous = select.value;
+  select.replaceChildren();
+  options = new Map();
+  const common = document.createElement('optgroup');
+  common.label = '주요 지표';
+  select.append(common);
+  for (const metric of metrics) {
+    options.set(metric.id, metric);
+    addOption(common, metric.id, metric.name);
+  }
+  const frequency = document.createElement('optgroup');
+  frequency.label = '주파수 분석';
+  select.append(frequency);
+  for (const metric of frequencyMetrics) {
+    options.set(metric.id, metric);
+    addOption(frequency, metric.id, metric.name);
+  }
+
+  const raw = new Map();
+  for (const session of sessions) {
+    const occurrences = new Map();
+    for (const stream of session.streams) {
+      const occurrence = occurrences.get(stream.type) ?? 0;
+      occurrences.set(stream.type, occurrence + 1);
+      stream.occurrence = occurrence;
+      stream.columns.forEach((_, column) => {
+        const id = JSON.stringify([stream.type, occurrence, column]);
+        if (raw.has(id)) return;
+        const name = stream.type.replace(/^android\.sensor\./, '') + (occurrence ? ' #' + (occurrence + 1) : '') + ' · 값 ' + (column + 1);
+        raw.set(id, {id, name, type: stream.type, occurrence, column, unit:''});
+      });
+    }
+  }
+  if (raw.size) {
+    const group = document.createElement('optgroup');
+    group.label = '센서별 원시 성분';
+    [...raw.values()].sort((a,b) => a.name.localeCompare(b.name)).forEach(metric => {
+      options.set(metric.id, metric);
+      addOption(group, metric.id, metric.name);
+    });
+    select.append(group);
+  }
+  select.value = options.has(previous) ? previous : 'accel';
+}
+
+function computeSeries(metric) {
+  const datasets = sessions.filter(session => selected.has(session.id)).map(session => {
+    const stream = session.streams.find(s => s.type === metric.type && s.occurrence === (metric.occurrence ?? 0));
+    return {session, stream, spectra:metric.spectrumValue ? spectrumForStream(stream) : []};
+  });
+  sharedSpectrumBins = 0;
+  for (const {spectra} of datasets) {
+    for (const power of spectra) {
+      sharedSpectrumBins = Math.min(sharedSpectrumBins || maxSpectrumBin, power.length);
+    }
+  }
+  return datasets.map(({session,stream,spectra}) => {
+    const values = [];
+    let sum = 0;
+    const windows = spectra.map(power => measureSpectrum(power, sharedSpectrumBins));
+    if (metric.spectrumValue) {
+      for (const window of windows) {
+        const value = window[metric.spectrumValue];
+        if (!Number.isFinite(value)) continue;
+        values.push(value);
+        sum += value;
+      }
+    } else if (stream) {
+      for (let i = 0; i < stream.times.length; i++) {
+        const v = metric.vector ? Math.hypot(stream.columns[0]?.[i], stream.columns[1]?.[i], stream.columns[2]?.[i])
+          : stream.columns[metric.column ?? 0]?.[i];
+        if (!Number.isFinite(v)) continue;
+        values.push(v);
+        sum += v;
+      }
+    }
+    const sorted = values.slice().sort((a,b) => a-b);
+    return {session, values, windows, sorted, sum, mean:sum / values.length, median:quantile(sorted, .5),
+      q1:quantile(sorted, .25), q3:quantile(sorted, .75)};
+  });
+}
+
+function quantile(a, p) {
+  if (!a.length) return NaN;
+  const index = (a.length - 1) * p;
+  const i = Math.floor(index);
+  return a[i] + (a[Math.ceil(index)] - a[i]) * (index - i);
+}
+
+function swatch(color) {
+  const el = document.createElement('span');
+  el.className = 'swatch';
+  el.style.setProperty('--color', color);
+  return el;
+}
+
+function renderDatasets() {
+  $('dataset-count').textContent = selected.size + ' / ' + sessions.length + '개 선택';
+  const list = $('dataset-list');
+  list.replaceChildren();
+  for (const session of sessions) {
+    const row = document.createElement('label');
+    row.className = 'dataset';
+    const check = document.createElement('input');
+    check.type = 'checkbox';
+    check.checked = selected.has(session.id);
+    check.addEventListener('change', () => {
+      if (check.checked) selected.add(session.id);
+      else selected.delete(session.id);
+      updateView();
+    });
+    const body = document.createElement('span');
+    const name = document.createElement('strong');
+    name.textContent = session.label;
+    const file = document.createElement('small');
+    file.textContent = session.fileName;
+    body.append(name, file);
+    row.append(check, swatch(session.color), body);
+    list.append(row);
+  }
+  $('import-help').hidden = sessions.length > 0 || importing;
+  $('selection-actions').hidden = !sessions.length;
+}
+
+function renderStats(metric, combined) {
+  const n = combined.length;
+  const unit = metric.unit ? ' ' + metric.unit : '';
+  const mean = series.reduce((sum, s) => sum + s.sum, 0) / n;
+  $('mean').textContent = n ? number(mean) + unit : '—';
+  $('median').textContent = n ? number(quantile(combined, .5)) + unit : '—';
+  $('sample-count').textContent = count.format(n);
+  $('stats-wrap').hidden = !series.length;
+  const body = $('stats-body');
+  body.replaceChildren();
+  for (const [index, s] of series.entries()) {
+    const row = body.insertRow();
+    row.insertCell().append(swatch(s.session.color), document.createTextNode(s.session.label));
+    row.insertCell().textContent = count.format(s.values.length);
+    row.insertCell().textContent = number(s.mean);
+    row.insertCell().textContent = number(s.median);
+    const bins = histogram?.rows[index].bins;
+    const peak = s.values.length ? bins.indexOf(Math.max(...bins)) : -1;
+    row.insertCell().textContent = peak < 0 ? '—' : histogramBinLabel(histogram, peak) + unit +
+      ' (' + number(100 * bins[peak] / s.values.length) + '%)';
+  }
+}
+
+function histogramBinLabel(h, index) {
+  return h.constant === undefined ? number(h.min+index*h.width) + ' ~ ' + number(h.min+(index+1)*h.width) : number(h.constant);
+}
+
+function makeHistogram(combined) {
+  if (!combined.length) return null;
+  const min = combined[0];
+  const max = combined.at(-1);
+  const spread = max - min;
+  if (spread === 0) {
+    const pad = Math.max(Math.abs(min) * .05, 1);
+    return {min:min-pad, max:min+pad, width:2*pad, bins:1,
+      rows:series.map(s => ({s, bins:[s.values.length]})), peak:1, constant:min};
+  }
+  const iqr = quantile(combined, .75) - quantile(combined, .25);
+  const suggested = iqr > 0 ? Math.ceil(spread / (2 * iqr / Math.cbrt(combined.length)))
+    : Math.ceil(Math.log2(combined.length) + 1);
+  const bins = Math.max(4, Math.min(75, suggested));
+  const width = spread / bins;
+  let peak = 0;
+  const rows = series.map(s => {
+    const counts = Array(bins).fill(0);
+    for (const value of s.values) counts[Math.min(bins - 1, Math.floor((value - min) / width))]++;
+    if (s.values.length) peak = Math.max(peak, Math.max(...counts) / s.values.length);
+    return {s, bins:counts};
+  });
+  return {min, max, width, bins, rows, peak};
+}
+
+function setupCanvas(id) {
+  const canvas = $(id);
+  const {width, height} = canvas.getBoundingClientRect();
+  if (width < 100 || height < 80) return null;
+  const pixelRatio = window.devicePixelRatio || 1;
+  canvas.width = Math.round(width * pixelRatio);
+  canvas.height = Math.round(height * pixelRatio);
+  const ctx = canvas.getContext('2d');
+  ctx.scale(pixelRatio, pixelRatio);
+  ctx.font = '12px system-ui, sans-serif';
+  return {ctx, width, height, bounds:{left:66, right:width-23, top:23, bottom:height-41}};
+}
+
+function ticks(min, max, limit) {
+  const rough = (max - min) / limit;
+  const unit = 10 ** Math.floor(Math.log10(rough));
+  const step = ([1,2,2.5,5,10].find(n => n * unit >= rough) ?? 10) * unit;
+  const values = [];
+  for (let i = Math.ceil(min / step); i * step <= max + step * 1e-9 && values.length < 16; i++) values.push(i * step);
+  return values;
+}
+
+function axes(chart, xMin, xMax, yMin, yMax, xTitle, yTitle, percentage=false, xTicks, yTicks) {
+  const {ctx, bounds:b} = chart;
+  const x = value => b.left + (value - xMin) / (xMax - xMin) * (b.right - b.left);
+  const y = value => b.bottom - (value - yMin) / (yMax - yMin) * (b.bottom - b.top);
+  const invX = pixel => xMin + (pixel - b.left) / (b.right - b.left) * (xMax - xMin);
+  ctx.fillStyle = '#536679';
+  ctx.strokeStyle = '#dce5eb';
+  ctx.textBaseline = 'middle';
+  ctx.textAlign = 'right';
+  for (const value of yTicks ?? ticks(yMin, yMax, 5)) {
+    const pixel = y(value);
+    ctx.beginPath(); ctx.moveTo(b.left,pixel); ctx.lineTo(b.right,pixel); ctx.stroke();
+    ctx.fillText(number(percentage ? value * 100 : value), b.left - 7, pixel);
+  }
+  ctx.textAlign = 'center';
+  const labels = xTicks ?? ticks(xMin, xMax, Math.max(2, Math.floor((b.right-b.left)/86)))
+    .map(value => ({value,label:number(value)}));
+  for (const {value,label} of labels) {
+    const pixel = x(value);
+    ctx.beginPath(); ctx.moveTo(pixel,b.top); ctx.lineTo(pixel,b.bottom); ctx.stroke();
+    ctx.fillText(label, pixel, b.bottom + 13);
+  }
+  ctx.fillText(xTitle, (b.left+b.right)/2, b.bottom + 32);
+  ctx.textAlign = 'left';
+  ctx.fillText(yTitle, b.left, 9);
+  return {x, y, invX, b};
+}
+
+function drawDistribution() {
+  const chart = histogram ? setupCanvas('distribution') : null;
+  if (!chart) return;
+  const {ctx, width, height} = chart;
+  const left = 16;
+  const right = width - 17;
+  const bottom = height - 37;
+  const min = histogram.min;
+  const max = histogram.max;
+  const x = value => left + (value-min)/(max-min)*(right-left);
+  const metric = options.get($('metric').value);
+  ctx.fillStyle = '#536679';
+  ctx.strokeStyle = '#dce5eb';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  for (const tick of ticks(min,max,Math.max(2,Math.floor((right-left)/74)))) {
+    const pos = x(tick);
+    ctx.beginPath();
+    ctx.moveTo(pos,laneTop);
+    ctx.lineTo(pos,bottom);
+    ctx.stroke();
+    ctx.fillText(number(tick),pos,bottom+12);
+  }
+  ctx.fillText(metric.name + (metric.unit ? ' (' + metric.unit + ')' : ''),(left+right)/2,bottom+29);
+
+  series.forEach((s,index) => {
+    if (!s.values.length) return;
+    const center = laneTop + laneHeight * (index+.5);
+    const color = s.session.color;
+    ctx.fillStyle = color;
+    ctx.globalAlpha = Math.max(.07, Math.min(.45, 8/Math.sqrt(s.values.length)));
+    for (const [i,value] of s.values.entries()) {
+      const offset = ((i*.6180339887498949)%1-.5)*31;
+      ctx.fillRect(x(value)-1,center+offset-1,2,2);
+    }
+    ctx.globalAlpha = 1;
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 5;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(x(s.q1),center);
+    ctx.lineTo(Math.max(x(s.q1)+.2,x(s.q3)),center);
+    ctx.stroke();
+    const mean = x(s.mean);
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(mean,center-17);
+    ctx.lineTo(mean+5,center-12);
+    ctx.lineTo(mean,center-7);
+    ctx.lineTo(mean-5,center-12);
+    ctx.closePath();
+    ctx.strokeStyle = '#fff';
+    ctx.fill();
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(x(s.median),center,5,0,2*Math.PI);
+    ctx.fillStyle = '#fff';
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 2;
+    ctx.fill();
+    ctx.stroke();
+  });
+}
+
+function drawHistogram() {
+  const chart = histogram && $('histogram-details').open ? setupCanvas('histogram') : null;
+  if (!chart) return;
+  const h = histogram;
+  const metric = options.get($('metric').value);
+  const scale = axes(chart,h.min,h.max,0,Math.min(1.05, h.peak*1.12),
+    metric.unit ? '센서값 (' + metric.unit + ')' : '센서값','표본 비율 (%)',true);
+  histogramScale = scale;
+  const {ctx} = chart;
+  const {x,y,b} = scale;
+  for (const {s, bins} of h.rows) {
+    if (!s.values.length) continue;
+    ctx.fillStyle = s.session.color;
+    ctx.strokeStyle = s.session.color;
+    ctx.globalAlpha = .12;
+    for (let i = 0; i < bins.length; i++) {
+      const left = x(h.min+i*h.width);
+      const top = y(bins[i]/s.values.length);
+      ctx.fillRect(left, top, x(h.min+(i+1)*h.width)-left, b.bottom-top);
+    }
+    ctx.globalAlpha = .94;
+    ctx.lineWidth = 1.8;
+    ctx.beginPath(); ctx.moveTo(x(h.min),b.bottom);
+    for (let i = 0; i < bins.length; i++) {
+      const yPos = y(bins[i]/s.values.length);
+      ctx.lineTo(x(h.min+i*h.width),yPos);
+      ctx.lineTo(x(h.min+(i+1)*h.width),yPos);
+    }
+    ctx.lineTo(x(h.max),b.bottom); ctx.stroke();
+  }
+}
+
+function drawSpectrum() {
+  spectrumScale = null;
+  const chart = spectrumTraces.length ? setupCanvas('spectrum') : null;
+  if (!chart) return;
+  const zoom = $('spectrum-zoom').getAttribute('aria-pressed') === 'true';
+  const lowHz = zoom ? tremorLowHz-2 : minSpectrumHz;
+  const highHz = zoom ? tremorHighHz+2 : spectrumHz(sharedSpectrumBins-1);
+  const first = lowHz*spectrumSeconds-1;
+  const last = highHz*spectrumSeconds-1;
+  const values = spectrumTraces.flatMap(trace => trace.levels.slice(first,last+1)).filter(Number.isFinite);
+  if (!values.length) return;
+  const shape = $('spectrum-mode').value === 'shape';
+  const low = Math.min(...values);
+  const high = Math.max(...values);
+  const step = high-low<12 ? 2 : high-low<35 ? 5 : 10;
+  const lower = shape ? 0 : Math.floor(low/step)*step;
+  const upper = shape ? (high*1.06 || 1) : Math.max(lower+step, Math.ceil(high/step)*step);
+  spectrumScale = axes(chart,lowHz,highHz,lower,upper,
+    '주파수 (Hz)',shape ? '전력 비중 밀도 (%/Hz)' : '가속도 스펙트럼 (dB)');
+  const {ctx} = chart;
+  const {x,y,b} = spectrumScale;
+  ctx.fillStyle = '#e5f1ed';
+  ctx.globalAlpha = .6;
+  ctx.fillRect(x(tremorLowHz),b.top,x(tremorHighHz)-x(tremorLowHz),b.bottom-b.top);
+  ctx.globalAlpha = 1;
+  for (const trace of spectrumTraces) {
+    ctx.strokeStyle = trace.session.color;
+    ctx.lineWidth = 1.7;
+    ctx.beginPath();
+    let connected = false;
+    for (let i=first; i<=last; i++) {
+      const level = trace.levels[i];
+      if (!Number.isFinite(level)) {
+        connected = false;
+        continue;
+      }
+      const px = x(spectrumHz(i));
+      const py = y(level);
+      if (connected) ctx.lineTo(px,py);
+      else ctx.moveTo(px,py);
+      connected = true;
+    }
+    ctx.stroke();
+  }
+}
+
+function updateSpectrum() {
+  const hasSpectrum = sharedSpectrumBins>0;
+  $('spectrum-panel').hidden = !hasSpectrum;
+  if (!hasSpectrum) {
+    spectrumTraces = [];
+    return;
+  }
+  const shape = $('spectrum-mode').value === 'shape';
+  const range = number(minSpectrumHz) + '–' + number(spectrumHz(sharedSpectrumBins-1)) + ' Hz';
+  $('spectrum-description').textContent = '공통 분석 범위 ' + range +
+    '. 상한은 선택한 세션의 유효 구간 중 가장 낮은 원본 샘플링 속도를 기준으로 잡습니다. 음영은 8–12 Hz입니다. ' +
+    (shape ? '곡선은 4초 구간별 정규화 스펙트럼의 평균입니다. 전체 분석 범위의 전력 비중은 100%입니다.'
+      : '곡선은 주파수별 4초 구간 중앙값이며, 1 (m/s²)²/Hz를 기준으로 dB를 표시합니다.');
+  const legend = $('spectrum-legend');
+  const summary = $('spectrum-summary-body');
+  legend.replaceChildren();
+  summary.replaceChildren();
+  spectrumTraces = [];
+  for (const {session,windows} of series) {
+    if (!windows.length) continue;
+    const active = windows.filter(window => window.total>0);
+    const fractions = new Float64Array(sharedSpectrumBins);
+    for (const {power,total} of active) {
+      for (let i=0; i<fractions.length; i++) fractions[i] += power[i]/total/active.length;
+    }
+    const levels = Array.from(fractions, (fraction, i) => {
+      if (shape) return 100*fraction*spectrumSeconds;
+      const powers = windows.map(window => window.power[i]).sort((a,b) => a-b);
+      const density = quantile(powers,.5)*spectrumSeconds;
+      // Exact zero has no finite dB value.
+      return density>0 ? 10*Math.log10(density) : NaN;
+    });
+    if (active.length && levels.some(Number.isFinite)) {
+      spectrumTraces.push({session, levels});
+      const item = document.createElement('span');
+      item.append(swatch(session.color),document.createTextNode(session.label));
+      legend.append(item);
+    }
+
+    const rms = windows.map(window => window.fullRms).sort((a,b) => a-b);
+    const bands = [0,0,0,0];
+    fractions.forEach((fraction,i) => {
+      const hz = spectrumHz(i);
+      const band = hz<2 ? 0 : hz<tremorLowHz ? 1 : hz<=tremorHighHz ? 2 : 3;
+      bands[band] += fraction;
+    });
+    const row = summary.insertRow();
+    row.insertCell().append(swatch(session.color),document.createTextNode(session.label));
+    row.insertCell().textContent = count.format(windows.length);
+    row.insertCell().textContent = number(quantile(rms,.5));
+    row.insertCell().textContent = number(quantile(rms,.05)) + ' ~ ' + number(quantile(rms,.95));
+    row.insertCell().textContent = active.length
+      ? number(frequencyAtShare(fractions,.05)) + ' ~ ' + number(frequencyAtShare(fractions,.95)) : '—';
+    bands.forEach((fraction,i) => {
+      const cell = row.insertCell();
+      cell.textContent = active.length ? number(100*fraction) + '%' : '—';
+      if (i===2) cell.className = 'tremor-band';
+    });
+  }
+  $('spectrum-chart').hidden = !spectrumTraces.length;
+  $('spectrum-empty').hidden = Boolean(spectrumTraces.length);
+}
+
+function redrawCharts() {
+  drawDistribution();
+  drawSpectrum();
+  drawHistogram();
+}
+
+function renderRawTable() {
+  const s = series.find(item => String(item.session.id) === $('raw-session').value);
+  const body = $('raw-body');
+  body.replaceChildren();
+  const pages = Math.max(1, Math.ceil((s?.values.length ?? 0) / pageSize));
+  page = Math.min(page, pages-1);
+  $('page-text').textContent = (page+1) + ' / ' + pages;
+  $('prev-page').disabled = page === 0;
+  $('next-page').disabled = page + 1 === pages;
+  if (!s) return;
+  const end = Math.min(s.values.length, (page+1)*pageSize);
+  for (let i = page*pageSize; i < end; i++) {
+    const row = body.insertRow();
+    row.insertCell().textContent = count.format(i+1);
+    row.insertCell().textContent = String(s.values[i]);
+  }
+}
+
+function updateView() {
+  histogramScale = spectrumScale = null;
+  $('distribution-tooltip').hidden = $('hist-tooltip').hidden = $('spectrum-tooltip').hidden = true;
+  $('dataset-count').textContent = selected.size + ' / ' + sessions.length + '개 선택';
+  const metric = options.get($('metric').value);
+  const frequency = Boolean(metric.spectrumValue);
+  $('distribution-description').textContent = frequency
+    ? '한 줄은 데이터셋 하나, 점 하나는 4초 구간 하나입니다.'
+    : '한 줄은 데이터셋 하나, 점 하나는 표본 하나입니다. 같은 위치의 점이 겹쳐 보일 수 있습니다.';
+  $('stats-heading').textContent = frequency ? '전체 구간 통계' : '전체 표본 통계';
+  $('stats-description').textContent = frequency
+    ? '선택한 데이터셋의 유효 4초 구간을 합쳐 계산합니다.'
+    : '선택한 데이터셋의 유효 표본을 합쳐 계산합니다.';
+  $('sample-count-label').textContent = $('stats-count-heading').textContent = frequency ? '구간 수' : '표본 수';
+  $('raw-heading').textContent = frequency ? '4초 구간별 값' : '원본 표본 표';
+  $('raw-index-heading').textContent = frequency ? '구간 번호' : '표본 번호';
+  const method = metric.vector ? '표본마다 √(X² + Y² + Z²)를 계산합니다.'
+    : metric.detail ?? 'values의 ' + ((metric.column ?? 0)+1) + '번째 숫자를 사용합니다.';
+  $('method').textContent = metric.type + ' · ' + method;
+  series = computeSeries(metric);
+  const combined = [];
+  for (const s of series) for (const v of s.values) combined.push(v);
+  combined.sort((a,b) => a-b);
+  histogram = makeHistogram(combined);
+  updateSpectrum();
+  const names = $('distribution-names');
+  names.replaceChildren();
+  for (const s of series) {
+    const entry = document.createElement('div');
+    entry.className = 'distribution-name';
+    entry.title = s.session.fileName;
+    const name = document.createElement('strong');
+    name.textContent = s.session.label;
+    name.style.color = s.session.color;
+    const n = document.createElement('small');
+    n.textContent = s.values.length ? count.format(s.values.length) + (frequency ? '구간' : '개') : '기록 없음';
+    entry.append(name,n);
+    names.append(entry);
+  }
+  $('distribution').style.height = (laneTop + laneHeight * series.length + 42) + 'px';
+  const ready = combined.length > 0;
+  const hasSelection = selected.size > 0;
+  $('empty').hidden = ready;
+  $('empty').textContent = !hasSelection ? '데이터셋을 불러오고 비교할 세션을 선택하세요.'
+    : frequency ? '유효한 4초 구간이 없습니다. 원본 가속도 X·Y·Z와 초당 약 40개 이상의 연속 표본이 필요합니다.'
+    : '선택한 세션에 이 지표의 표본이 없습니다.';
+  $('distribution-chart').hidden = $('distribution-legend').hidden = $('histogram-details').hidden = $('raw-details').hidden = !ready;
+  $('hist-note').textContent = !ready ? '' : histogram.constant !== undefined
+    ? '모든 표본의 값이 ' + number(histogram.constant) + '입니다.'
+    : '공통 구간 ' + histogram.bins + '개 · 구간 폭 ' + number(histogram.width) + (metric.unit ? ' ' + metric.unit : '');
+  const rawSelect = $('raw-session');
+  const oldRaw = rawSelect.value;
+  rawSelect.replaceChildren();
+  for (const s of series) if (s.values.length) addOption(rawSelect, s.session.id, s.session.label + ' · ' + s.session.fileName);
+  if ([...rawSelect.options].some(option => option.value === oldRaw)) rawSelect.value = oldRaw;
+  $('value-heading').textContent = metric.name + (metric.unit ? ' (' + metric.unit + ')' : '');
+  page = 0;
+  renderStats(metric, combined);
+  renderRawTable();
+  requestAnimationFrame(redrawCharts);
+}
+
+function tooltip(id, lines, x, y) {
+  const el = $(id);
+  el.textContent = lines.join('\n');
+  el.hidden = false;
+  el.style.left = Math.max(0, Math.min(x+10, el.parentElement.clientWidth-el.offsetWidth)) + 'px';
+  el.style.top = Math.max(0, y-el.offsetHeight-8) + 'px';
+}
+
+$('distribution').addEventListener('pointermove', event => {
+  const s = series[Math.floor((event.offsetY-laneTop)/laneHeight)];
+  if (!s?.values.length) {
+    $('distribution-tooltip').hidden = true;
+    return;
+  }
+  const metric = options.get($('metric').value);
+  const unit = metric.unit ? ' ' + metric.unit : '';
+  tooltip('distribution-tooltip',[s.session.label,
+    '평균 ' + number(s.mean) + unit,
+    '중앙값 ' + number(s.median) + unit,
+    '가운데 50% ' + number(s.q1) + ' ~ ' + number(s.q3) + unit],
+    event.currentTarget.offsetLeft+event.offsetX, event.offsetY);
+});
+$('distribution').addEventListener('pointerleave', () => { $('distribution-tooltip').hidden = true; });
+$('histogram-details').addEventListener('toggle', drawHistogram);
+$('spectrum-mode').addEventListener('change', () => {
+  $('spectrum-tooltip').hidden = true;
+  updateSpectrum();
+  drawSpectrum();
+});
+$('spectrum-zoom').addEventListener('click', event => {
+  const button = event.currentTarget;
+  const zoom = button.getAttribute('aria-pressed') !== 'true';
+  button.setAttribute('aria-pressed',String(zoom));
+  button.textContent = zoom ? '전체 주파수 보기' : '8–12 Hz 주변 확대';
+  $('spectrum-tooltip').hidden = true;
+  drawSpectrum();
+});
+$('spectrum').addEventListener('pointermove', event => {
+  if (!spectrumScale) return;
+  const {b,invX} = spectrumScale;
+  if (event.offsetX<b.left || event.offsetX>b.right || event.offsetY<b.top || event.offsetY>b.bottom) {
+    $('spectrum-tooltip').hidden = true;
+    return;
+  }
+  const index = Math.max(0,Math.min(sharedSpectrumBins-1,Math.round(invX(event.offsetX)*spectrumSeconds)-1));
+  const lines = [number(spectrumHz(index)) + ' Hz'];
+  const unit = $('spectrum-mode').value === 'shape' ? ' %/Hz' : ' dB';
+  for (const trace of spectrumTraces) {
+    if (Number.isFinite(trace.levels[index])) lines.push(trace.session.label + ' · ' + number(trace.levels[index]) + unit);
+  }
+  tooltip('spectrum-tooltip',lines,event.offsetX,event.offsetY);
+});
+$('spectrum').addEventListener('pointerleave', () => { $('spectrum-tooltip').hidden = true; });
+
+$('histogram').addEventListener('pointermove', event => {
+  if (!histogramScale || !histogram) return;
+  const {b, invX} = histogramScale;
+  if (event.offsetX < b.left || event.offsetX > b.right || event.offsetY < b.top || event.offsetY > b.bottom) {
+    $('hist-tooltip').hidden = true;
+    return;
+  }
+  const h = histogram;
+  const i = Math.max(0, Math.min(h.bins-1, Math.floor((invX(event.offsetX)-h.min)/h.width)));
+  const label = histogramBinLabel(h,i);
+  const lines = [label];
+  for (const {s, bins} of h.rows) if (s.values.length) {
+    lines.push(s.session.label + ' · ' + number(bins[i]/s.values.length*100) + '% (' + count.format(bins[i]) + '개)');
+  }
+  tooltip('hist-tooltip',lines,event.offsetX,event.offsetY);
+});
+$('histogram').addEventListener('pointerleave', () => { $('hist-tooltip').hidden = true; });
+
+function createReader() {
+  const workerSource = $('csv-reader').textContent + '\n' +
+    'self.onmessage = async ({data:file}) => { try { const result = await readSession(file); ' +
+    'self.postMessage({result}, result.streams.flatMap(s => [s.times.buffer, ...s.columns.map(c => c.buffer)])); ' +
+    '} catch (error) { self.postMessage({error:error.message}); } };';
+  const url = URL.createObjectURL(new Blob([workerSource], {type:'text/javascript'}));
+  let worker;
+  try {
+    worker = new Worker(url);
+  } catch (error) {
+    URL.revokeObjectURL(url);
+    return {read:readSession, close() {}};
+  }
+  return {
+    read(file) {
+      if (!worker) return readSession(file);
+      return new Promise((resolve,reject) => {
+        worker.onmessage = ({data}) => data.error ? reject(new Error(data.error)) : resolve(data.result);
+        worker.onerror = () => {
+          worker.terminate();
+          worker = null;
+          readSession(file).then(resolve,reject);
+        };
+        worker.postMessage(file);
+      });
+    },
+    close() { worker?.terminate(); URL.revokeObjectURL(url); }
+  };
+}
+
+const fileKey = file => JSON.stringify([file.name, file.size, file.lastModified]);
+const folderKey = files => JSON.stringify(files.map(fileKey));
+
+async function folderFiles() {
+  const response = await fetch('/api/datasets');
+  if (!response.ok) throw new Error('MANTA_Analysis 폴더에 Data 폴더가 있는지 확인해 주세요.');
+  return response.json();
+}
+
+async function getFolderFile(name) {
+  const response = await fetch('/api/csv?' + new URLSearchParams({name}));
+  if (!response.ok) throw new Error('CSV를 읽을 수 없습니다.');
+  return new File([await response.blob()], name, {type:'text/csv'});
+}
+
+async function importFiles(source, syncFolder=false, background=false) {
+  if (importing) return;
+  importing = true;
+  const buttons = [$('open-files'), $('reload-data')];
+  for (const button of buttons) button.disabled = true;
+  const status = $('message');
+  let reader;
+  const notices = [];
+  try {
+    const previousSelection = [...selected].join(',');
+    const previousMetric = $('metric').value;
+    const selectNew = !background || !sessions.length;
+    status.dataset.error = 'false';
+    status.textContent = syncFolder ? 'Data 폴더를 확인하는 중…' : 'CSV 파일을 확인하는 중…';
+    const files = syncFolder ? await source() : source;
+    const folderSelection = new Map();
+    let changed = false;
+    if (syncFolder) {
+      const current = new Set(files.map(fileKey));
+      for (let i = sessions.length - 1; i >= 0; i--) {
+        const session = sessions[i];
+        if (!session.fromFolder || current.has(session.key)) continue;
+        folderSelection.set(session.fileName, selected.delete(session.id));
+        sessions.splice(i, 1);
+        changed = true;
+      }
+    }
+    reader = createReader();
+    let added = 0;
+    for (const [index, file] of files.entries()) {
+      const key = fileKey(file);
+      if (sessions.some(session => session.key === key)) continue;
+      status.textContent = 'CSV 읽는 중 ' + (index+1) + ' / ' + files.length + ' · ' + file.name;
+      try {
+        const data = await reader.read(syncFolder ? await getFolderFile(file.name) : file);
+        const id = nextSessionId++;
+        const session = {...data, id, key, fromFolder:syncFolder, color:colors[id%colors.length]};
+        sessions.push(session);
+        if (folderSelection.get(file.name) ?? selectNew) selected.add(id);
+        added++;
+        if (data.rejected) notices.push(file.name + ' · 숫자 또는 시간이 없는 행 ' + count.format(data.rejected) + '개');
+      } catch (error) {
+        notices.push(file.name + ' · ' + error.message);
+      }
+    }
+    status.dataset.error = String(notices.length > 0);
+    const summary = syncFolder
+      ? 'Data 폴더 CSV ' + sessions.filter(session => session.fromFolder).length + '개 불러옴'
+      : added ? added + '개 추가됨' : files.length && !notices.length ? '이미 열려 있는 파일입니다.' : '';
+    status.textContent = [summary, ...notices].filter(Boolean).join('\n');
+    if (syncFolder) folderSnapshot = folderKey(files);
+    if (changed || added) {
+      rebuildOptions();
+      renderDatasets();
+      if (previousSelection !== [...selected].join(',') || previousMetric !== $('metric').value) updateView();
+    }
+  } catch (error) {
+    status.dataset.error = 'true';
+    status.textContent = error.message;
+  } finally {
+    reader?.close();
+    importing = false;
+    for (const button of buttons) button.disabled = false;
+    $('files').value = '';
+    $('folder').value = '';
+    $('import-help').hidden = sessions.length > 0;
+  }
+}
+
+async function checkFolderChanges() {
+  if (importing || document.hidden) return;
+  try {
+    const files = await folderFiles();
+    if (folderSnapshot !== folderKey(files)) await importFiles(() => files, true, true);
+  } catch {
+    // Keep the current comparison visible while the local folder is temporarily unavailable.
+  }
+}
+
+$('open-files').addEventListener('click', () => $('files').click());
+$('files').addEventListener('change', event => importFiles([...event.target.files]));
+$('folder').addEventListener('change', event => {
+  const files = [...event.target.files].filter(file => /\.csv$/i.test(file.name));
+  if (files.length) importFiles(files);
+  else $('message').textContent = '선택한 폴더에 CSV가 없습니다.';
+});
+$('reload-data').addEventListener('click', () => {
+  if (localServer) importFiles(folderFiles, true);
+  else $('folder').click();
+});
+$('metric').addEventListener('change', updateView);
+$('select-all').addEventListener('click', () => { sessions.forEach(s => selected.add(s.id)); renderDatasets(); updateView(); });
+$('clear-selection').addEventListener('click', () => { selected.clear(); renderDatasets(); updateView(); });
+$('raw-session').addEventListener('change', () => { page = 0; renderRawTable(); });
+$('prev-page').addEventListener('click', () => { page--; renderRawTable(); });
+$('next-page').addEventListener('click', () => { page++; renderRawTable(); });
+new ResizeObserver(redrawCharts).observe(document.querySelector('.content'));
+rebuildOptions();
+updateView();
+if (localServer) {
+  importFiles(folderFiles, true);
+  setInterval(checkFolderChanges, 8000);
+}
+else {
+  $('reload-data').textContent = 'Data 폴더 선택';
+  $('import-help').textContent = '자동으로 불러오려면 MANTA_Analysis 폴더에서 open_viewer.cmd를 실행하세요.';
+}
+</script>
+</body>
+</html>
