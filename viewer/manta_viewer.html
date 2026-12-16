@@ -461,6 +461,7 @@ const metrics = [
   {id:'light', name:'Illuminance', unit:'lx', type:'android.sensor.light', detail:'Shows the illuminance recorded by each light sensor event.'},
   {id:'steps', name:'Step detection events', unit:'', type:'android.sensor.step_detector', detail:'Shows the event value, usually 1, recorded when a step was detected.'},
   {id:'counter', name:'Cumulative step count', unit:'steps', type:'android.sensor.step_counter'},
+  {id:'ultrasound', name:'Ultrasound echo rise', unit:'dB', type:'manta.ultrasound.echo', column:0, detail:'Shows how far the 20–22 kHz sweep rises above the background. Compare sessions recorded at the same media volume.'},
   {id:'low', name:'Microphone low-band energy', unit:'dBFS', type:'manta.audio.band_energy', column:0, detail:'Shows recorded energy below 500 Hz.'},
   {id:'mid', name:'Microphone mid-band energy', unit:'dBFS', type:'manta.audio.band_energy', column:1, detail:'Shows recorded energy from 500 Hz up to 2 kHz.'},
   {id:'high', name:'Microphone high-band energy', unit:'dBFS', type:'manta.audio.band_energy', column:2, detail:'Shows recorded energy in the 2–8 kHz band.'}
