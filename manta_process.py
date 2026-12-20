@@ -9,7 +9,7 @@ from pathlib import Path
 ROOT = Path(__file__).parent
 SOURCE, OUTPUT = ROOT / "Data", ROOT / "Processed"
 ECHO = "manta.ultrasound.echo"
-KEEP = {"", ECHO, *("android.sensor." + name for name in
+KEEP = {"", ECHO, "manta.audio.rms_dbfs", "manta.audio.band_energy", *("android.sensor." + name for name in
                     ("linear_acceleration", "gyroscope", "gravity", "light", "proximity"))}
 BANDS = 10
 MIN_RISE_DB = 3
