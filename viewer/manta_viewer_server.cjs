@@ -12,7 +12,7 @@ let port = Number(process.env.MANTA_PORT || 8765);
 let origin = `http://${host}:${port}`;
 const dataDir = path.join(__dirname, '..', 'Data');
 const viewer = path.join(__dirname, 'manta_viewer.html');
-const isCsv = name => Boolean(name && !/[\\/:]/.test(name) && /\.csv$/i.test(name));
+const isCsv = name => /\.csv$/i.test(name);
 
 function send(res, code, body, type = 'text/plain; charset=utf-8') {
   res.writeHead(code, {'Content-Type': type});
@@ -20,8 +20,8 @@ function send(res, code, body, type = 'text/plain; charset=utf-8') {
 }
 
 async function listCsvs() {
-  const entries = await readdir(dataDir, {withFileTypes: true});
-  const names = entries.filter(entry => entry.isFile() && isCsv(entry.name)).map(entry => entry.name).sort();
+  const entries = await readdir(dataDir, {recursive: true});
+  const names = entries.filter(isCsv).map(name => name.replaceAll(path.sep, '/')).sort();
   const files = [];
   for (const name of names) {
     try {
@@ -59,7 +59,8 @@ const server = createServer(async (req, res) => {
     }
     if (url.pathname === '/api/csv') {
       const name = url.searchParams.get('name');
-      if (!isCsv(name)) return send(res, 404, 'CSV not found');
+      // Serve only listed files, so a name cannot point outside Data.
+      if (!(await listCsvs()).some(entry => entry.name === name)) return send(res, 404, 'CSV not found');
       const file = path.join(dataDir, name);
       const info = await lstat(file);
       if (!info.isFile()) return send(res, 404, 'CSV not found');

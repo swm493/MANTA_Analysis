@@ -272,7 +272,7 @@ def main():
     parser.add_argument("--input", type=Path, default=Path("Data"), help="MANTA CSV directory")
     parser.add_argument("--output", type=Path, default=Path("manta_charts"), help="Output directory")
     args = parser.parse_args()
-    files = sorted(args.input.glob("manta_*.csv"))
+    files = sorted(args.input.rglob("*.csv"))
     if not files:
         parser.error(f"No MANTA CSV files found in {args.input}")
     sessions = [read_session(file, COLORS[index % len(COLORS)]) for index, file in enumerate(files)]
