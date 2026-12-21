@@ -17,7 +17,7 @@ import manta_compare as compare
 APP = Path(__file__).parent.parent / "MANTA" / "app" / "src"
 WEIGHTS = APP / "main" / "res" / "raw" / "place_network.bin"
 SAMPLES = APP / "test" / "resources" / "place_network_samples.bin"
-LENGTH_S, INPUTS, SEED = 1, compare.VARIANTS["CNN, 초음파 없음"], 0
+LENGTH_S, INPUTS, SEED = 1, compare.VARIANTS["CNN, 초음파 없음, 화면 기울기"], 0
 
 
 def use_cache(folder):
@@ -33,8 +33,10 @@ def layers(network):
         yield weight * scale[:, None, None], (bias - norm.running_mean.numpy()) * scale + norm.bias.detach().numpy()
     first, last = network.head[0], network.head[3]
     weight = first.weight.detach().numpy()
-    # Without ultrasound the band inputs are 0 and the "missing" input, the last one, is 1.
-    yield weight[:, :-compare.BANDS - 1, None], first.bias.detach().numpy() + weight[:, -1]
+    # Without ultrasound the band inputs are 0 and the "missing" input, the last one, is 1. Of the tilt, only the
+    # screen's direction is used: the two inputs before it are 0.
+    used = np.delete(weight[:, :-compare.BANDS - 1], [-3, -2], 1)
+    yield used[:, :, None], first.bias.detach().numpy() + weight[:, -1]
     yield last.weight.detach().numpy()[:, :, None], last.bias.detach().numpy()
 
 
@@ -69,9 +71,9 @@ def main():
     SAMPLES.parent.mkdir(parents=True, exist_ok=True)
     with SAMPLES.open("wb") as target:
         target.write(np.array(len(parts), ">i4").tobytes())
-        for wave, light, (skin, inside) in zip(inputs[0].numpy(), inputs[1].numpy(), chance):
+        for wave, light, tilt, (skin, inside) in zip(*(part.numpy() for part in inputs[:3]), chance):
             lux = np.nan if light[1] else np.expm1(light[0] * 5)
-            target.write(np.array([*wave.ravel(), lux, skin, inside], ">f4").tobytes())
+            target.write(np.array([*wave.ravel(), lux, tilt[2], skin, inside], ">f4").tobytes())
     for situation, (skin, inside) in zip(firsts, chance):
         print(f"{situation:02d}: 피부 {skin:.2f}, 안 {inside:.2f}, 정답 {compare.TRUTH[situation]}")
     print(f"{WEIGHTS} ({WEIGHTS.stat().st_size / 1024:.0f} KB)")

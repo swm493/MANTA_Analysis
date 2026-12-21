@@ -33,8 +33,10 @@ LIMITS = (0.5, 0.7, 0.8, 0.9, 0.95)
 SEEDS = range(3)
 # Fixed before the first run and not tuned on the results.
 EPOCHS, BATCH, RATE, MISSING_ECHO = 25, 64, 2e-3, 0.5
-VARIANTS = {"CNN": ("light", "echo"), "CNN, 초음파 없음": ("light",), "CNN, 움직임만": ()}
-RUNS = [(length, "CNN") for length in WINDOWS_S] + [(4, "CNN, 초음파 없음"), (4, "CNN, 움직임만")]
+VARIANTS = {"CNN": ("light", "echo"), "CNN, 초음파 없음": ("light",), "CNN, 움직임만": (),
+            "CNN, 초음파 없음, 화면 기울기": ("light", "face"), "CNN, 초음파 없음, 기울기": ("light", "tilt")}
+RUNS = [(length, "CNN") for length in WINDOWS_S] + [(4, "CNN, 초음파 없음"), (4, "CNN, 움직임만"),
+    (1, "CNN, 초음파 없음"), (1, "CNN, 초음파 없음, 화면 기울기"), (1, "CNN, 초음파 없음, 기울기")]
 
 
 def legacy(acceleration, rotation, lux):
@@ -71,12 +73,15 @@ def read(job):
     light_at, light = ordered("light", 0, 1)
     light = light[:, 0]
     echo_at, echo = ordered("echo", 1, BANDS)
+    down_at, down = ordered("gravity", 0, 3)
     start = max(stamp[0] for stamp, _ in motion)
     end = min(stamp[-1] for stamp, _ in motion)
     stops = np.arange(start + LEGACY_S, end, 1.0)
     earlier = np.searchsorted(light_at, stops, "right") - 1
     lux = np.where(earlier >= 0, light[np.maximum(earlier, 0)] if len(light) else 0, math.nan)
     lights = np.stack([np.where(np.isnan(lux), 0, np.log1p(np.nan_to_num(lux)) / 5), np.isnan(lux)], 1)
+    # Which way is up as seen from the phone: about (0, 0, 1) when it lies with the screen up.
+    tilt = down[np.maximum(np.searchsorted(down_at, stops, "right") - 1, 0)] / 9.81
     rules = [legacy(*(values[(stamp >= stop - LEGACY_S) & (stamp < stop)] for stamp, values in motion), level)
              for stop, level in zip(stops, lux)]
     for length in WINDOWS_S:
@@ -89,13 +94,13 @@ def read(job):
             shape = heard.mean(0) if len(heard) else np.zeros(BANDS)
             echoes.append([*((shape - shape.mean()) / 10), float(not len(heard))])
         np.savez(CACHE / f"{index}_{length}.npz", wave=np.array(waves, np.float32),
-                 light=lights.astype(np.float32), echo=np.array(echoes, np.float32))
+                 light=lights.astype(np.float32), tilt=tilt.astype(np.float32), echo=np.array(echoes, np.float32))
     return np.array(rules)
 
 
 def load(index, length, step=1):
     with np.load(CACHE / f"{index}_{length}.npz") as saved:
-        return tuple(saved[name][::step] for name in ("wave", "light", "echo"))
+        return tuple(saved[name][::step] for name in ("wave", "light", "tilt", "echo"))
 
 
 def train_network(train, length, inputs, seed):
@@ -113,27 +118,29 @@ def train_network(train, length, inputs, seed):
                 layers += [nn.Conv1d(width, wider, 7, padding=3), nn.BatchNorm1d(wider), nn.ReLU(), nn.MaxPool1d(3)]
                 width = wider
             self.motion = nn.Sequential(*layers)
-            self.head = nn.Sequential(nn.Linear(2 * width + 2 + BANDS + 1, 32), nn.ReLU(), nn.Dropout(0.3),
+            self.head = nn.Sequential(nn.Linear(2 * width + 2 + 3 + BANDS + 1, 32), nn.ReLU(), nn.Dropout(0.3),
                                       nn.Linear(32, 2))
 
-        def forward(self, wave, light, echo):
+        def forward(self, wave, light, tilt, echo):
             # Motion spans 0.0005 to 20, so compress it. Lengths do not depend on how the phone is turned.
             wave = torch.cat([wave, wave[:, :3].norm(dim=1, keepdim=True), wave[:, 3:].norm(dim=1, keepdim=True)], 1)
             scale = torch.tensor([0.02] * 3 + [0.002] * 3 + [0.02, 0.002]).view(1, 8, 1)
             found = self.motion(torch.asinh(wave / scale) / 3)
-            return self.head(torch.cat([found.mean(2), found.amax(2), light, echo], 1))
+            return self.head(torch.cat([found.mean(2), found.amax(2), light, tilt, echo], 1))
 
     def prepare(parts):
-        wave, light, echo = (torch.from_numpy(np.concatenate([part[k] for part in parts])) for k in range(3))
+        wave, light, tilt, echo = (torch.from_numpy(np.concatenate([part[k] for part in parts])) for k in range(4))
         if "light" not in inputs:
             light = torch.zeros_like(light)
+        if "tilt" not in inputs:
+            tilt[:, :2 if "face" in inputs else 3] = 0
         if "echo" not in inputs:
             echo = torch.zeros_like(echo)
             echo[:, -1] = 1
-        return wave, light, echo
+        return wave, light, tilt, echo
 
     # Training windows overlap by about half, as before.
-    wave, light, echo = prepare([load(item["index"], length, max(1, round(length / 2))) for item in train])
+    wave, light, tilt, echo = prepare([load(item["index"], length, max(1, round(length / 2))) for item in train])
     truth, weight = [], []
     tree = defaultdict(lambda: defaultdict(list))
     for item in train:
@@ -159,7 +166,7 @@ def train_network(train, length, inputs, seed):
             drop = torch.rand(len(batch)) < MISSING_ECHO
             heard[drop] = torch.tensor([0.0] * BANDS + [1.0])
             loss = nn.functional.binary_cross_entropy_with_logits(
-                network(turned, light[batch], heard), truth[batch], reduction="none").mean(1)
+                network(turned, light[batch], tilt[batch], heard), truth[batch], reduction="none").mean(1)
             optimizer.zero_grad()
             (loss * weight[batch]).mean().backward()
             optimizer.step()
@@ -193,19 +200,14 @@ def decide(chance):
 
 
 def splits(recordings):
-    people = sorted({item["person"] for item in recordings})
-    for person in people:
-        test = [i for i, item in enumerate(recordings) if item["person"] == person]
-        train = [i for i, item in enumerate(recordings) if item["person"] != person]
-        yield f"새 사람 {person}", [(train, test)]
-    # Same people and phones in both parts, but never the same recording.
+    # P1 and P2 are in both parts, but never the same recording. Only these two people matter (2026-12-21).
     seen, fold = defaultdict(int), []
     for item in recordings:
         key = item["person"], item["situation"]
         fold.append((seen[key] + item["situation"]) % 4)
         seen[key] += 1
-    yield "아는 사람, 새 측정", [([i for i, f in enumerate(fold) if f != part],
-                            [i for i, f in enumerate(fold) if f == part]) for part in range(4)]
+    yield "P1과 P2, 새 측정", [([i for i, f in enumerate(fold) if f != part],
+                           [i for i, f in enumerate(fold) if f == part]) for part in range(4)]
 
 
 def alerts(answer, certain, limit, first):
