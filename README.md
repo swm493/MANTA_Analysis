@@ -29,6 +29,26 @@ SVG 차트를 만든다.
 python manta_plot.py --input Data --output manta_charts
 ```
 
+### 레거시와 CNN 비교
+
+앱의 기준값 방식(레거시)과 CNN을 앱이 알림을 처리하는 방식대로 비교한다. 측정마다 5초 간격으로 알림이 왔다고 보고, 그때부터 센서를 모아 1초마다 최근 구간을 판단한다. 확신이 생기면 바로 알리고, 첫 판단 뒤 30초가 지나도 불확실하면 기본값으로 알린다. 불확실은 틀린 것이 아니라 기다리는 것으로 센다. CNN은 구간 길이 1~4초와 확신 기준 몇 가지를 함께 비교하고, 레거시는 앱처럼 4초 구간을 쓴다.
+
+`Processed/`를 읽으므로 후처리를 먼저 실행한다. 이 스크립트만 외부 패키지(`numpy`, `torch`)가 필요하고 오래 걸린다.
+
+```powershell
+python -m venv .venv
+.venv\Scripts\python -m pip install numpy torch
+.venv\Scripts\python manta_compare.py
+```
+
+결과는 화면과 `manta_charts/compare_scores.csv`(방법, 구간 길이, 확신 기준별), `manta_charts/compare_speed.csv`(PC에서 판단 1번에 걸린 시간)에 나온다. 판단 시간은 PC 값이며 폰에서는 재지 않았다. `manta_charts/cache/`는 실행 중에 만드는 임시 파일이다.
+
+앱에 넣을 CNN은 아래 명령으로 학습한다. `Processed/`의 모든 측정으로 학습해 옆 폴더 `MANTA`의 앱에 가중치와 단위 테스트용 표본을 쓴다. 실행한 뒤 앱을 새로 빌드한다. 정확도는 여기서 나오지 않으며 `manta_compare.py`로 확인한다.
+
+```powershell
+.venv\Scripts\python manta_export.py
+```
+
 ## 설정
 
 | 항목 | 기본값 | 설명 |
@@ -62,4 +82,4 @@ python manta_process.py
 
 ### 파일 이름
 
-`Data/`에는 원본 CSV가 사람별 폴더(`P1_하승재`, `P2_김태희`)로 나뉘어 있다. 파일 이름은 `<상황 번호>_<상황 설명>_<수집 시각>.csv`이며 수집 시각은 UTC다. 상황 번호는 수집 앱의 상황 목록(01~12)을 따르고, 목록에 없는 상황은 99다. 수집 앱도 이 형식으로 저장한다. 이전 버전이 만든 `manta_<수집 시각>_<측정 이름>.csv`는 이 형식으로 바꿔 넣는다. `Legacy/`의 상황 설명과 CSV의 세션 이름은 대부분 영어로 옮겼고, 센서 값, 시각 등 나머지 필드는 그대로다. 필드 설명은 [수집기 README](https://github.com/swm493/MANTA/blob/main/collector/README.md#csv)에 있다.
+`Data/`에는 원본 CSV가 사람별 폴더(`P1_하승재`, `P2_김태희`)로 나뉘어 있다. 파일 이름은 `<상황 번호>_<상황 설명>_<수집 시각>.csv`이며 수집 시각은 UTC다. 상황 번호는 수집 앱의 상황 목록(01~14)을 따르고, 목록에 없는 상황은 99다. 수집 앱도 이 형식으로 저장한다. 이전 버전이 만든 `manta_<수집 시각>_<측정 이름>.csv`는 이 형식으로 바꿔 넣는다. `Legacy/`의 상황 설명과 CSV의 세션 이름은 대부분 영어로 옮겼고, 센서 값, 시각 등 나머지 필드는 그대로다. 필드 설명은 [수집기 README](https://github.com/swm493/MANTA/blob/main/collector/README.md#csv)에 있다.
