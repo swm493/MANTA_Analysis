@@ -33,6 +33,8 @@ LIMITS = (0.5, 0.7, 0.8, 0.9, 0.95)
 SEEDS = range(3)
 # Fixed before the first run and not tuned on the results.
 EPOCHS, BATCH, RATE, MISSING_ECHO = 25, 64, 2e-3, 0.5
+# Added 2026-12-21: hiding the light in some windows keeps the network from relying on it alone.
+MISSING_LIGHT = 0.5
 VARIANTS = {"CNN": ("light", "echo"), "CNN, 초음파 없음": ("light",), "CNN, 움직임만": (),
             "CNN, 초음파 없음, 화면 기울기": ("light", "face"), "CNN, 초음파 없음, 기울기": ("light", "tilt")}
 RUNS = [(length, "CNN") for length in WINDOWS_S] + [(4, "CNN, 초음파 없음"), (4, "CNN, 움직임만"),
@@ -165,8 +167,11 @@ def train_network(train, length, inputs, seed):
             heard = echo[batch].clone()
             drop = torch.rand(len(batch)) < MISSING_ECHO
             heard[drop] = torch.tensor([0.0] * BANDS + [1.0])
+            lit = light[batch].clone()
+            if "light" in inputs:
+                lit[torch.rand(len(batch)) < MISSING_LIGHT] = torch.tensor([0.0, 1.0])
             loss = nn.functional.binary_cross_entropy_with_logits(
-                network(turned, light[batch], tilt[batch], heard), truth[batch], reduction="none").mean(1)
+                network(turned, lit, tilt[batch], heard), truth[batch], reduction="none").mean(1)
             optimizer.zero_grad()
             (loss * weight[batch]).mean().backward()
             optimizer.step()
