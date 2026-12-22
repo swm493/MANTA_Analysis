@@ -50,6 +50,16 @@ python -m venv .venv
 .venv\Scripts\python manta_export.py
 ```
 
+### 진동에 대한 반응
+
+수집 앱의 "반응 측정" 기록에서 진동 전후의 움직임을 비교해, 앱이 반응으로 볼 비율을 구한다. 기준값은 `app`의 `MotionChange`와 같게 둔다. `numpy`가 필요하다.
+
+```powershell
+.venv\Scripts\python manta_reaction.py "Test/*반응*.csv"
+```
+
+이름이 `_무반응`인 기록 가운데 05번과 09번은 실제로는 반응한 것이다.
+
 ## 설정
 
 | 항목 | 기본값 | 설명 |
@@ -65,7 +75,7 @@ python -m venv .venv
 | `Data/` | 분석에 쓰는 원본 측정. 뷰어와 차트가 기본으로 읽는다. |
 | `Processed/` | `Data/`를 후처리한 파일. 폴더와 파일 이름은 원본과 같다. 다시 만들 수 있어 Git에 넣지 않는다. |
 | `Legacy/` | 2026-12-18 이전 측정 13개. 새 분석에는 쓰지 않는다. |
-| `Test/` | 수집 앱을 시험하며 만든 파일. 측정 데이터가 아니다. |
+| `Test/` | 수집 앱을 시험하며 만든 파일과 반응 측정. 분석에 쓰는 측정 데이터가 아니다. |
 
 `Processed/`, `Legacy/`, `Test/`의 파일은 뷰어에서 직접 열거나 `--input`에 폴더를 지정해 본다.
 
